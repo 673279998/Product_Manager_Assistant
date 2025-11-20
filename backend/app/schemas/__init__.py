@@ -57,6 +57,23 @@ from .document import (
     DocumentResponse,
     DocumentExportResponse,
 )
+from .history import (
+    HistoryBase,
+    HistoryCreate,
+    HistoryResponse,
+    HistoryListResponse,
+)
+from .favorite import (
+    FavoriteFolderBase,
+    FavoriteFolderCreate,
+    FavoriteFolderResponse,
+    FavoriteFolderListResponse,
+    FavoriteBase,
+    FavoriteCreate,
+    FavoriteResponse,
+    FavoriteListResponse,
+    FavoriteDeleteResponse,
+)
 
 __all__ = [
     "LLMProviderConfig",
@@ -105,4 +122,17 @@ __all__ = [
     "DocumentExportRequest",
     "DocumentResponse",
     "DocumentExportResponse",
+    "HistoryBase",
+    "HistoryCreate",
+    "HistoryResponse",
+    "HistoryListResponse",
+    "FavoriteFolderBase",
+    "FavoriteFolderCreate",
+    "FavoriteFolderResponse",
+    "FavoriteFolderListResponse",
+    "FavoriteBase",
+    "FavoriteCreate",
+    "FavoriteResponse",
+    "FavoriteListResponse",
+    "FavoriteDeleteResponse",
 ]

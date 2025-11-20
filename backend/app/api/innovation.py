@@ -16,9 +16,11 @@ from ..schemas.innovation import (
     InnovationListResponse
 )
 from ..schemas.config import ErrorResponse
+from ..schemas.history import HistoryCreate
 from ..services.innovation_service import InnovationService, InnovationException
 from ..services.llm_service import LLMService
 from ..services.config_service import ConfigService
+from ..services.history_service import HistoryService
 
 
 logger = logging.getLogger(__name__)
@@ -113,6 +115,17 @@ async def generate_innovations(
             project_id=request.project_id,
             db=db
         )
+        
+        # Record history
+        try:
+            history_service = HistoryService(db)
+            history_service.create_history_record(HistoryCreate(
+                action_type="innovation",
+                query=f"{request.category} - {request.target_market}",
+                result_id=None  # Innovation generates multiple items, no single result_id
+            ))
+        except Exception as e:
+            logger.warning(f"Failed to record history: {e}")
         
         return InnovationGenerateResponse(**result)
         

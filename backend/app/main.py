@@ -6,6 +6,8 @@ from .api.projects import router as projects_router
 from .api.analysis import router as analysis_router
 from .api.innovation import router as innovation_router
 from .api.documents import router as documents_router
+from .api.history import router as history_router
+from .api.favorites import router as favorites_router
 
 app = FastAPI(
     title="食品产品经理助手 API",
@@ -28,6 +30,8 @@ app.include_router(projects_router)
 app.include_router(analysis_router)
 app.include_router(innovation_router)
 app.include_router(documents_router)
+app.include_router(history_router)
+app.include_router(favorites_router)
 
 # Initialize database on startup
 @app.on_event("startup")

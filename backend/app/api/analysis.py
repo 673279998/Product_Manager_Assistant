@@ -13,6 +13,7 @@ from ..schemas.analysis import (
     IngredientAnalysisRequest,
     AnalysisResponse,
 )
+from ..schemas.history import HistoryCreate
 from ..services import (
     AnalysisService,
     AnalysisException,
@@ -23,6 +24,7 @@ from ..services import (
     get_config_service,
     get_mcp_client,
 )
+from ..services.history_service import HistoryService
 from ..models import get_db
 
 logger = logging.getLogger(__name__)
@@ -136,6 +138,17 @@ async def analyze_market_trends(
             
             logger.info(f"Market trends analysis completed for query: {request.query}")
             
+            # Record history
+            try:
+                history_service = HistoryService(db)
+                history_service.create_history_record(HistoryCreate(
+                    action_type="market_trends",
+                    query=request.query,
+                    result_id=result.get("id")
+                ))
+            except Exception as e:
+                logger.warning(f"Failed to record history: {e}")
+            
             return AnalysisResponse(**result)
             
         except asyncio.TimeoutError:
@@ -213,6 +226,17 @@ async def analyze_competitor(
             )
             
             logger.info(f"Competitor analysis completed for: {request.competitor_name}")
+            
+            # Record history
+            try:
+                history_service = HistoryService(db)
+                history_service.create_history_record(HistoryCreate(
+                    action_type="competitor",
+                    query=request.competitor_name,
+                    result_id=result.get("id")
+                ))
+            except Exception as e:
+                logger.warning(f"Failed to record history: {e}")
             
             return AnalysisResponse(**result)
             
@@ -292,6 +316,17 @@ async def analyze_consumer_insights(
             
             logger.info(f"Consumer insights analysis completed for: {request.target_audience}")
             
+            # Record history
+            try:
+                history_service = HistoryService(db)
+                history_service.create_history_record(HistoryCreate(
+                    action_type="consumer_insights",
+                    query=request.target_audience,
+                    result_id=result.get("id")
+                ))
+            except Exception as e:
+                logger.warning(f"Failed to record history: {e}")
+            
             return AnalysisResponse(**result)
             
         except asyncio.TimeoutError:
@@ -370,6 +405,17 @@ async def analyze_ingredient(
             )
             
             logger.info(f"Ingredient analysis completed for: {request.ingredient_name}")
+            
+            # Record history
+            try:
+                history_service = HistoryService(db)
+                history_service.create_history_record(HistoryCreate(
+                    action_type="ingredient",
+                    query=request.ingredient_name,
+                    result_id=result.get("id")
+                ))
+            except Exception as e:
+                logger.warning(f"Failed to record history: {e}")
             
             return AnalysisResponse(**result)
             
