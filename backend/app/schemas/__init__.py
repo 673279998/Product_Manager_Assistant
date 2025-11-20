@@ -49,6 +49,14 @@ from .innovation import (
     InnovationResponse,
     InnovationListResponse,
 )
+from .document import (
+    DocumentTemplateInfo,
+    DocumentGenerateRequest,
+    DocumentUpdateRequest,
+    DocumentExportRequest,
+    DocumentResponse,
+    DocumentExportResponse,
+)
 
 __all__ = [
     "LLMProviderConfig",
@@ -91,4 +99,10 @@ __all__ = [
     "InnovationRateResponse",
     "InnovationResponse",
     "InnovationListResponse",
+    "DocumentTemplateInfo",
+    "DocumentGenerateRequest",
+    "DocumentUpdateRequest",
+    "DocumentExportRequest",
+    "DocumentResponse",
+    "DocumentExportResponse",
 ]
