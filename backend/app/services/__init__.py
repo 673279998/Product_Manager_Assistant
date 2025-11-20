@@ -4,6 +4,7 @@ Services module
 from .config_service import ConfigService, get_config_service
 from .llm_service import LLMService, LLMAPIException
 from .mcp_client import MCPClient, MCPException, get_mcp_client
+from .search_service import SearchService, SearchResult, SearchAPIException, get_search_service
 
 __all__ = [
     "ConfigService",
@@ -13,4 +14,8 @@ __all__ = [
     "MCPClient",
     "MCPException",
     "get_mcp_client",
+    "SearchService",
+    "SearchResult",
+    "SearchAPIException",
+    "get_search_service",
 ]
