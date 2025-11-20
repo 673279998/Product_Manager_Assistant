@@ -91,7 +91,12 @@
   - 添加错误处理和重试机制
   - _需求: 1.2, 1.3_
 
-- [ ] 4. MCP客户端集成
+- [x] 4. MCP客户端集成
+
+
+
+
+
   - 创建MCPClient类，管理MCP服务器连接
   - 实现MCP服务器启动和stdio连接（使用mcp Python SDK）
   - 实现call_tool方法调用MCP工具
@@ -99,7 +104,9 @@
   - 添加MCP服务器状态管理和错误处理
   - _需求: 1.5, 1.9, 1.10_
 
-- [ ] 4.1 MCP服务器连接管理
+- [x] 4.1 MCP服务器连接管理
+
+
   - 实现_connect_server方法，使用StdioServerParameters启动服务器
   - 处理uvx和npx命令执行
   - 实现服务器会话初始化
