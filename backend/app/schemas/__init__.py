@@ -31,6 +31,15 @@ from .project import (
     ProjectListResponse,
     ProjectDeleteResponse,
 )
+from .analysis import (
+    AnalysisRequest,
+    MarketTrendsRequest,
+    CompetitorAnalysisRequest,
+    ConsumerInsightsRequest,
+    IngredientAnalysisRequest,
+    AnalysisResponse,
+    AnalysisListResponse,
+)
 
 __all__ = [
     "LLMProviderConfig",
@@ -59,4 +68,11 @@ __all__ = [
     "ProjectResponse",
     "ProjectListResponse",
     "ProjectDeleteResponse",
+    "AnalysisRequest",
+    "MarketTrendsRequest",
+    "CompetitorAnalysisRequest",
+    "ConsumerInsightsRequest",
+    "IngredientAnalysisRequest",
+    "AnalysisResponse",
+    "AnalysisListResponse",
 ]
