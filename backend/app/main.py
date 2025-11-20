@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .models import init_db
 from .api.config import router as config_router
 from .api.projects import router as projects_router
+from .api.analysis import router as analysis_router
 
 app = FastAPI(
     title="食品产品经理助手 API",
@@ -22,6 +23,7 @@ app.add_middleware(
 # Include routers
 app.include_router(config_router)
 app.include_router(projects_router)
+app.include_router(analysis_router)
 
 # Initialize database on startup
 @app.on_event("startup")
