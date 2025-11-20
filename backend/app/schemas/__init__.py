@@ -40,6 +40,15 @@ from .analysis import (
     AnalysisResponse,
     AnalysisListResponse,
 )
+from .innovation import (
+    InnovationSuggestion,
+    InnovationGenerateRequest,
+    InnovationGenerateResponse,
+    InnovationRateRequest,
+    InnovationRateResponse,
+    InnovationResponse,
+    InnovationListResponse,
+)
 
 __all__ = [
     "LLMProviderConfig",
@@ -75,4 +84,11 @@ __all__ = [
     "IngredientAnalysisRequest",
     "AnalysisResponse",
     "AnalysisListResponse",
+    "InnovationSuggestion",
+    "InnovationGenerateRequest",
+    "InnovationGenerateResponse",
+    "InnovationRateRequest",
+    "InnovationRateResponse",
+    "InnovationResponse",
+    "InnovationListResponse",
 ]
