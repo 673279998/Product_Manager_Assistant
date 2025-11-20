@@ -74,6 +74,19 @@ from .favorite import (
     FavoriteListResponse,
     FavoriteDeleteResponse,
 )
+from .export_import import (
+    AnalysisExport,
+    InnovationExport,
+    DocumentExport,
+    ProjectExport,
+    ExportResponse,
+    ExportAllResponse,
+    ImportPreview,
+    ImportRequest,
+    ImportResponse,
+    ImportValidationError,
+    ImportValidationResponse,
+)
 
 __all__ = [
     "LLMProviderConfig",
@@ -135,4 +148,15 @@ __all__ = [
     "FavoriteResponse",
     "FavoriteListResponse",
     "FavoriteDeleteResponse",
+    "AnalysisExport",
+    "InnovationExport",
+    "DocumentExport",
+    "ProjectExport",
+    "ExportResponse",
+    "ExportAllResponse",
+    "ImportPreview",
+    "ImportRequest",
+    "ImportResponse",
+    "ImportValidationError",
+    "ImportValidationResponse",
 ]
