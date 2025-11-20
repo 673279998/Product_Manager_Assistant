@@ -59,7 +59,12 @@
   - 添加配置验证逻辑
   - _需求: 1.6_
 
-- [ ] 3. LLM服务层实现
+- [x] 3. LLM服务层实现
+
+
+
+
+
   - 创建LLMService类，支持多提供商管理
   - 实现OpenAI客户端初始化和调用（支持自定义base_url）
   - 实现Anthropic客户端初始化和调用（支持自定义base_url）
@@ -68,14 +73,18 @@
   - 添加提供商列表查询功能
   - _需求: 1.1, 1.2, 1.3, 1.7, 1.8_
 
-- [ ] 3.1 OpenAI格式API集成
+
+- [x] 3.1 OpenAI格式API集成
+
   - 实现_generate_openai方法处理OpenAI格式的API调用
   - 实现_stream_openai方法处理流式响应
   - 支持system_prompt和temperature参数
   - 添加错误处理和重试机制
   - _需求: 1.2, 1.3_
 
-- [ ] 3.2 Anthropic格式API集成
+
+- [x] 3.2 Anthropic格式API集成
+
   - 实现_generate_anthropic方法处理Anthropic格式的API调用
   - 实现_stream_anthropic方法处理流式响应
   - 支持system_prompt和max_tokens参数
