@@ -1,0 +1,83 @@
+/**
+ * Ingredient Analysis Form Component
+ */
+import React, { useState } from 'react'
+import { Input } from '../Input'
+import { Button } from '../Button'
+import type { IngredientAnalysisRequest } from '../../types/analysis'
+
+interface IngredientFormProps {
+  onSubmit: (request: IngredientAnalysisRequest) => void
+  isLoading: boolean
+  llmProviders: Array<{ name: string; model: string }>
+  projectId?: string
+}
+
+export const IngredientForm: React.FC<IngredientFormProps> = ({
+  onSubmit,
+  isLoading,
+  llmProviders,
+  projectId
+}) => {
+  const [ingredientName, setIngredientName] = useState('')
+  const [selectedProvider, setSelectedProvider] = useState(llmProviders[0]?.name || '')
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!ingredientName.trim() || !selectedProvider) return
+
+    onSubmit({
+      ingredient_name: ingredientName.trim(),
+      llm_provider: selectedProvider,
+      project_id: projectId,
+      search_provider: 'auto',
+      num_results: 10
+    })
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div>
+        <label htmlFor="ingredient-name" className="block text-sm font-medium text-gray-700 mb-1">
+          成分名称
+        </label>
+        <Input
+          id="ingredient-name"
+          type="text"
+          value={ingredientName}
+          onChange={(e) => setIngredientName(e.target.value)}
+          placeholder="例如：赤藓糖醇"
+          disabled={isLoading}
+          required
+        />
+        <p className="mt-1 text-sm text-gray-500">
+          输入您想要研究的食品成分名称
+        </p>
+      </div>
+
+      <div>
+        <label htmlFor="llm-provider" className="block text-sm font-medium text-gray-700 mb-1">
+          LLM 提供商
+        </label>
+        <select
+          id="llm-provider"
+          value={selectedProvider}
+          onChange={(e) => setSelectedProvider(e.target.value)}
+          disabled={isLoading}
+          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+          required
+        >
+          {llmProviders.map((provider) => (
+            <option key={provider.name} value={provider.name}>
+              {provider.name} ({provider.model})
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <Button type="submit" disabled={isLoading || !ingredientName.trim() || !selectedProvider}>
+        {isLoading ? '分析中...' : '开始分析'}
+      </Button>
+    </form>
+  )
+}

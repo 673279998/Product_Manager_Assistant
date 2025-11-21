@@ -1,0 +1,83 @@
+/**
+ * Market Trends Analysis Form Component
+ */
+import React, { useState } from 'react'
+import { Input } from '../Input'
+import { Button } from '../Button'
+import type { MarketTrendsRequest } from '../../types/analysis'
+
+interface MarketTrendsFormProps {
+  onSubmit: (request: MarketTrendsRequest) => void
+  isLoading: boolean
+  llmProviders: Array<{ name: string; model: string }>
+  projectId?: string
+}
+
+export const MarketTrendsForm: React.FC<MarketTrendsFormProps> = ({
+  onSubmit,
+  isLoading,
+  llmProviders,
+  projectId
+}) => {
+  const [query, setQuery] = useState('')
+  const [selectedProvider, setSelectedProvider] = useState(llmProviders[0]?.name || '')
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!query.trim() || !selectedProvider) return
+
+    onSubmit({
+      query: query.trim(),
+      llm_provider: selectedProvider,
+      project_id: projectId,
+      search_provider: 'auto',
+      num_results: 10
+    })
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div>
+        <label htmlFor="query" className="block text-sm font-medium text-gray-700 mb-1">
+          市场趋势查询
+        </label>
+        <Input
+          id="query"
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="例如：2025年健康零食趋势"
+          disabled={isLoading}
+          required
+        />
+        <p className="mt-1 text-sm text-gray-500">
+          输入您想要分析的市场趋势关键词或问题
+        </p>
+      </div>
+
+      <div>
+        <label htmlFor="llm-provider" className="block text-sm font-medium text-gray-700 mb-1">
+          LLM 提供商
+        </label>
+        <select
+          id="llm-provider"
+          value={selectedProvider}
+          onChange={(e) => setSelectedProvider(e.target.value)}
+          disabled={isLoading}
+          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+          required
+        >
+          {llmProviders.map((provider) => (
+            <option key={provider.name} value={provider.name}>
+              {provider.name} ({provider.model})
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <Button type="submit" disabled={isLoading || !query.trim() || !selectedProvider}>
+        {isLoading ? '分析中...' : '开始分析'}
+      </Button>
+    </form>
+  )
+}
