@@ -563,13 +563,17 @@ async def list_mcp_tools():
         mcp_client = get_mcp_client(mcp_servers)
         
         if not mcp_client:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail="MCP client not available. Install with: pip install mcp"
-            )
+            # MCP not available, return empty list instead of error
+            logger.warning("MCP client not available")
+            return MCPToolsListResponse(tools=[])
         
         # List all tools from all servers
-        all_tools_dict = await mcp_client.list_all_tools()
+        try:
+            all_tools_dict = await mcp_client.list_all_tools()
+        except Exception as e:
+            # If MCP servers are not reachable, return empty list
+            logger.warning(f"Could not connect to MCP servers: {e}")
+            return MCPToolsListResponse(tools=[])
         
         # Convert to response format
         tools_list = []
@@ -585,18 +589,10 @@ async def list_mcp_tools():
         logger.info(f"Listed {len(tools_list)} tool(s) from {len(all_tools_dict)} MCP server(s)")
         
         return MCPToolsListResponse(tools=tools_list)
-    except MCPException as e:
-        logger.error(f"MCP error listing tools: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"MCP error: {str(e)}"
-        )
     except Exception as e:
-        logger.error(f"Error listing MCP tools: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to list MCP tools: {str(e)}"
-        )
+        # Gracefully handle any errors by returning empty list
+        logger.warning(f"Error listing MCP tools: {e}")
+        return MCPToolsListResponse(tools=[])
 
 
 @router.post("/mcp/test", response_model=MCPServerTestResponse)
@@ -611,9 +607,10 @@ async def test_mcp_server(request: MCPServerTestRequest):
         mcp_servers = config_service.get_mcp_servers()
         
         if request.server_name not in mcp_servers:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"MCP server '{request.server_name}' not found in configuration"
+            return MCPServerTestResponse(
+                success=False,
+                message=f"MCP server '{request.server_name}' not found in configuration",
+                error="Server not configured"
             )
         
         # Get or create MCP client
@@ -637,17 +634,15 @@ async def test_mcp_server(request: MCPServerTestRequest):
                 message=f"Successfully connected to MCP server '{request.server_name}'",
                 tools_count=len(tools)
             )
-        except MCPException as e:
+        except Exception as e:
             logger.warning(f"MCP server test failed for {request.server_name}: {e}")
             return MCPServerTestResponse(
                 success=False,
                 message=f"Failed to connect to MCP server '{request.server_name}'",
                 error=str(e)
             )
-    except HTTPException:
-        raise
     except Exception as e:
-        logger.error(f"Error testing MCP server: {e}")
+        logger.warning(f"Error testing MCP server: {e}")
         return MCPServerTestResponse(
             success=False,
             message="Test error",
