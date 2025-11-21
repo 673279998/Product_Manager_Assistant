@@ -19,7 +19,7 @@ from ..schemas.config import ErrorResponse
 from ..schemas.history import HistoryCreate
 from ..services.innovation_service import InnovationService, InnovationException
 from ..services.llm_service import LLMService
-from ..services.config_service import ConfigService
+from ..services.config_service import ConfigService, get_config_service
 from ..services.history_service import HistoryService
 
 
@@ -31,45 +31,47 @@ router = APIRouter(
 )
 
 
-def get_innovation_service(db: Session = Depends(get_db)) -> InnovationService:
-    """
-    Dependency to get InnovationService instance
-    
-    Args:
-        db: Database session
-        
-    Returns:
-        InnovationService instance
-        
-    Raises:
-        HTTPException: If service initialization fails
-    """
-    try:
-        # Initialize config service
-        config_service = ConfigService()
-        
-        # Load LLM configuration
-        llm_config = config_service.get_llm_providers()
-        
-        if not llm_config:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="未配置LLM提供商，请先在设置中配置"
-            )
-        
-        # Initialize LLM service
-        llm_service = LLMService(llm_config)
-        
-        # Initialize innovation service
-        innovation_service = InnovationService(llm_service)
-        
-        return innovation_service
-        
-    except Exception as e:
-        logger.error(f"Failed to initialize innovation service: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"服务初始化失败: {str(e)}"
+def get_innovation_service(db: Session = Depends(get_db)) -> InnovationService:
+    """
+    Dependency to get InnovationService instance
+    
+    Args:
+        db: Database session
+        
+    Returns:
+        InnovationService instance
+        
+    Raises:
+        HTTPException: If service initialization fails
+    """
+    try:
+        # Get config service through the global instance to ensure consistent configuration
+        config_service = get_config_service()
+        
+        # Load LLM configuration
+        llm_config = config_service.get_llm_providers()
+        
+        if not llm_config:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="未配置LLM提供商，请先在设置中配置"
+            )
+        
+        # Initialize LLM service
+        llm_service = LLMService(llm_config)
+        
+        # Initialize innovation service
+        innovation_service = InnovationService(llm_service)
+        
+        return innovation_service
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to initialize innovation service: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"服务初始化失败: {str(e)}"
         )
 
 

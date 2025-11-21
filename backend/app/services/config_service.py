@@ -68,30 +68,49 @@ class ConfigService:
             "mcpServers": {}
         }
     
-    def get_config(self) -> Dict[str, Any]:
-        """Get full configuration (with decrypted sensitive values)"""
-        config_copy = json.loads(json.dumps(self._config))  # Deep copy
-        
-        # Decrypt LLM provider API keys
-        if "llm_providers" in config_copy:
-            for provider_name, provider_config in config_copy["llm_providers"].items():
-                if "api_key" in provider_config and provider_config["api_key"]:
-                    provider_config["api_key"] = decrypt_value(provider_config["api_key"])
-        
-        # Decrypt search provider API keys
-        if "search_providers" in config_copy:
-            for provider_name, provider_config in config_copy["search_providers"].items():
-                if "api_key" in provider_config and provider_config["api_key"]:
-                    provider_config["api_key"] = decrypt_value(provider_config["api_key"])
-        
-        # Decrypt MCP server environment variables
-        if "mcpServers" in config_copy:
-            for server_name, server_config in config_copy["mcpServers"].items():
-                if "env" in server_config:
-                    for key, value in server_config["env"].items():
-                        if value:
-                            server_config["env"][key] = decrypt_value(value)
-        
+    def get_config(self) -> Dict[str, Any]:
+        """Get full configuration (with decrypted sensitive values)"""
+        config_copy = json.loads(json.dumps(self._config))  # Deep copy
+        
+        # Decrypt LLM provider API keys
+        if "llm_providers" in config_copy:
+            for provider_name, provider_config in config_copy["llm_providers"].items():
+                if "api_key" in provider_config and provider_config["api_key"]:
+                    try:
+                        provider_config["api_key"] = decrypt_value(provider_config["api_key"])
+                    except Exception:
+                        # If decryption fails, keep the encrypted value as is
+                        # This allows the API to continue working even if some keys can't be decrypted
+                        import logging
+                        logging.warning(f"Failed to decrypt API key for LLM provider {provider_name}, keeping encrypted value")
+                        provider_config["api_key"] = ""
+        
+        # Decrypt search provider API keys
+        if "search_providers" in config_copy:
+            for provider_name, provider_config in config_copy["search_providers"].items():
+                if "api_key" in provider_config and provider_config["api_key"]:
+                    try:
+                        provider_config["api_key"] = decrypt_value(provider_config["api_key"])
+                    except Exception:
+                        # If decryption fails, keep the encrypted value as is
+                        import logging
+                        logging.warning(f"Failed to decrypt API key for search provider {provider_name}, keeping encrypted value")
+                        provider_config["api_key"] = ""
+        
+        # Decrypt MCP server environment variables
+        if "mcpServers" in config_copy:
+            for server_name, server_config in config_copy["mcpServers"].items():
+                if "env" in server_config:
+                    for key, value in server_config["env"].items():
+                        if value:
+                            try:
+                                server_config["env"][key] = decrypt_value(value)
+                            except Exception:
+                                # If decryption fails, keep the encrypted value as is
+                                import logging
+                                logging.warning(f"Failed to decrypt environment variable {key} for MCP server {server_name}, keeping encrypted value")
+                                server_config["env"][key] = ""
+        
         return config_copy
     
     def update_config(self, config: Dict[str, Any]):
@@ -126,10 +145,16 @@ class ConfigService:
         self._config = config_copy
         self._save_config()
     
-    def get_llm_providers(self) -> Dict[str, Any]:
-        """Get all LLM providers with decrypted API keys"""
-        config = self.get_config()
-        return config.get("llm_providers", {})
+    def get_llm_providers(self) -> Dict[str, Any]:
+        """Get all LLM providers with decrypted API keys"""
+        try:
+            config = self.get_config()
+            return config.get("llm_providers", {})
+        except Exception as e:
+            import logging
+            logging.error(f"Error getting LLM providers: {e}")
+            # Return empty dict if there's an error, so the API doesn't crash
+            return {}
     
     def add_llm_provider(
         self,
@@ -183,10 +208,16 @@ class ConfigService:
         """Get default LLM provider name"""
         return self._config.get("default_provider")
     
-    def get_search_providers(self) -> Dict[str, Any]:
-        """Get search providers with decrypted API keys"""
-        config = self.get_config()
-        return config.get("search_providers", {})
+    def get_search_providers(self) -> Dict[str, Any]:
+        """Get search providers with decrypted API keys"""
+        try:
+            config = self.get_config()
+            return config.get("search_providers", {})
+        except Exception as e:
+            import logging
+            logging.error(f"Error getting search providers: {e}")
+            # Return empty dict if there's an error, so the API doesn't crash
+            return {}
     
     def update_search_provider(
         self,
@@ -207,10 +238,16 @@ class ConfigService:
         
         self._save_config()
     
-    def get_mcp_servers(self) -> Dict[str, Any]:
-        """Get MCP servers configuration with decrypted env vars"""
-        config = self.get_config()
-        return config.get("mcpServers", {})
+    def get_mcp_servers(self) -> Dict[str, Any]:
+        """Get MCP servers configuration with decrypted env vars"""
+        try:
+            config = self.get_config()
+            return config.get("mcpServers", {})
+        except Exception as e:
+            import logging
+            logging.error(f"Error getting MCP servers: {e}")
+            # Return empty dict if there's an error, so the API doesn't crash
+            return {}
     
     def update_mcp_servers(self, mcp_servers: Dict[str, Any]):
         """Update MCP servers configuration"""

@@ -21,13 +21,19 @@ from ..services.config_service import get_config_service, ConfigService
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
 
-def get_document_service(
-    db: Session = Depends(get_db),
-    config_service: ConfigService = Depends(get_config_service)
-) -> DocumentService:
-    """获取文档服务实例"""
-    config = config_service.get_config()
-    llm_service = LLMService(config.get("llm_providers", {}))
+def get_document_service(
+    db: Session = Depends(get_db),
+    config_service: ConfigService = Depends(get_config_service)
+) -> DocumentService:
+    """获取文档服务实例"""
+    try:
+        config = config_service.get_config()
+        llm_providers = config.get("llm_providers", {})
+    except Exception as e:
+        import logging
+        logging.error(f"Error getting config for document service: {e}")
+        llm_providers = {}
+    llm_service = LLMService(llm_providers)
     return DocumentService(db, llm_service)
 
 
