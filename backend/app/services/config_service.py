@@ -166,17 +166,15 @@ class ConfigService:
             config = self.get_config()
             providers = config.get("llm_providers", {})
             
-            # Filter out disabled providers
-            enabled_providers = {
-                name: provider for name, provider in providers.items()
-                if provider.get("enabled", True)
-            }
+            # Return all providers (don't filter by enabled status)
+            # The frontend needs to see all providers to display them
             
             # Log provider count for debugging
+            import logging
             logger = logging.getLogger(__name__)
-            logger.info(f"Loaded {len(enabled_providers)} enabled LLM providers")
+            logger.info(f"Loaded {len(providers)} LLM providers")
             
-            return enabled_providers
+            return providers
         except Exception as e:
             import logging
             logger = logging.getLogger(__name__)
@@ -253,15 +251,24 @@ class ConfigService:
         """Get default LLM provider name"""
         return self._config.get("default_provider")
     
-    def get_search_providers(self) -> Dict[str, Any]:
-        """Get search providers with decrypted API keys"""
-        try:
-            config = self.get_config()
-            return config.get("search_providers", {})
-        except Exception as e:
-            import logging
-            logging.error(f"Error getting search providers: {e}")
-            # Return empty dict if there's an error, so the API doesn't crash
+    def get_search_providers(self) -> Dict[str, Any]:
+
+        """Get search providers with decrypted API keys"""
+
+        try:
+
+            config = self.get_config()
+
+            return config.get("search_providers", {})
+
+        except Exception as e:
+
+            import logging
+
+            logging.error(f"Error getting search providers: {e}")
+
+            # Return empty dict if there's an error, so the API doesn't crash
+
             return {}
     
     def update_search_provider(
@@ -302,15 +309,24 @@ class ConfigService:
         
         self._save_config()
     
-    def get_mcp_servers(self) -> Dict[str, Any]:
-        """Get MCP servers configuration with decrypted env vars"""
-        try:
-            config = self.get_config()
-            return config.get("mcpServers", {})
-        except Exception as e:
-            import logging
-            logging.error(f"Error getting MCP servers: {e}")
-            # Return empty dict if there's an error, so the API doesn't crash
+    def get_mcp_servers(self) -> Dict[str, Any]:
+
+        """Get MCP servers configuration with decrypted env vars"""
+
+        try:
+
+            config = self.get_config()
+
+            return config.get("mcpServers", {})
+
+        except Exception as e:
+
+            import logging
+
+            logging.error(f"Error getting MCP servers: {e}")
+
+            # Return empty dict if there's an error, so the API doesn't crash
+
             return {}
     
     def update_mcp_servers(self, mcp_servers: Dict[str, Any]):

@@ -76,6 +76,13 @@ export const SettingsPage: React.FC = () => {
   })
   const [loadingSearchTest, setLoadingSearchTest] = useState(false)
   const [updatingSearchProviders, setUpdatingSearchProviders] = useState(false)
+  const [showSearchApiKeys, setShowSearchApiKeys] = useState<{
+    serpapi: boolean
+    tavily: boolean
+  }>({
+    serpapi: false,
+    tavily: false
+  })
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
   const [projects, setProjects] = useState<Project[]>([])
   const [exportingProject, setExportingProject] = useState(false)
@@ -126,9 +133,11 @@ export const SettingsPage: React.FC = () => {
         
         // Update with server data
         for (const provider of searchData.providers) {
-          if (providers[provider.provider_name]) {
-            providers[provider.provider_name].enabled = provider.enabled
-            providers[provider.provider_name].has_api_key = provider.has_api_key
+          const providerName = provider.provider_name as 'serpapi' | 'tavily'
+          if (providers[providerName]) {
+            providers[providerName].enabled = provider.enabled
+            providers[providerName].has_api_key = provider.has_api_key
+            // Keep api_key empty - we'll use placeholder to show it's configured
           }
         }
         
@@ -343,6 +352,7 @@ export const SettingsPage: React.FC = () => {
     try {
       setUpdatingSearchProviders(true)
       
+      // If API key is empty, send empty string (backend will keep existing key)
       await updateSearchProvider({
         provider_name: providerName as 'serpapi' | 'tavily',
         api_key: data.api_key,
@@ -358,11 +368,25 @@ export const SettingsPage: React.FC = () => {
     }
   }
   
-  const handleTestSearchProvider = async (providerName: string) => {
+  const handleTestSearchProvider = async (providerName: 'serpapi' | 'tavily') => {
     try {
       setLoadingSearchTest(true)
       
       const data = searchProviders[providerName]
+      
+      // If API key is empty and already configured, we can't test without the actual key
+      if (!data.api_key && data.has_api_key) {
+        toast.error('无法测试：请输入API密钥以测试连接')
+        setLoadingSearchTest(false)
+        return
+      }
+      
+      // If API key is empty and not configured, show error
+      if (!data.api_key) {
+        toast.error('请先输入API密钥')
+        setLoadingSearchTest(false)
+        return
+      }
       
       const result = await testSearchProvider({
         provider_name: providerName as 'serpapi' | 'tavily',
@@ -390,7 +414,7 @@ export const SettingsPage: React.FC = () => {
   const handleSearchProviderChange = (
     providerName: 'serpapi' | 'tavily',
     field: 'api_key' | 'enabled',
-    value: any
+    value: string | boolean
   ) => {
     setSearchProviders(prev => ({
       ...prev,
@@ -642,15 +666,42 @@ export const SettingsPage: React.FC = () => {
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       API密钥
+                      {searchProviders.serpapi.has_api_key && (
+                        <span className="ml-2 text-xs text-green-600">✓ 已配置</span>
+                      )}
                     </label>
-                    <input
-                      type="password"
-                      placeholder="输入SerpAPI密钥"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      value={searchProviders.serpapi.api_key}
-                      onChange={(e) => handleSearchProviderChange('serpapi', 'api_key', e.target.value)}
-                      disabled={searchProviders.serpapi.has_api_key && !searchProviders.serpapi.enabled}
-                    />
+                    <div className="relative">
+                      <input
+                        type={showSearchApiKeys.serpapi ? 'text' : 'password'}
+                        placeholder={searchProviders.serpapi.has_api_key ? "留空保持原密钥不变" : "输入SerpAPI密钥"}
+                        className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        value={searchProviders.serpapi.api_key}
+                        onChange={(e) => handleSearchProviderChange('serpapi', 'api_key', e.target.value)}
+                        autoComplete="new-password"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSearchApiKeys(prev => ({ ...prev, serpapi: !prev.serpapi }))}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                        title={showSearchApiKeys.serpapi ? "隐藏密钥" : "显示密钥"}
+                      >
+                        {showSearchApiKeys.serpapi ? (
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                          </svg>
+                        ) : (
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                          </svg>
+                        )}
+                      </button>
+                    </div>
+                    {searchProviders.serpapi.has_api_key && !searchProviders.serpapi.api_key && (
+                      <p className="text-xs text-gray-500 mt-1">
+                        已保存密钥。输入新密钥可更新，留空则保持不变。
+                      </p>
+                    )}
                   </div>
                   
                   <div className="flex items-center">
@@ -685,12 +736,6 @@ export const SettingsPage: React.FC = () => {
                       {loadingSearchTest ? '测试中...' : '测试连接'}
                     </Button>
                   </div>
-                  
-                  {searchProviders.serpapi.has_api_key && !searchProviders.serpapi.enabled && (
-                    <p className="text-sm text-gray-500 mt-1">
-                      SerpAPI已配置但已禁用。要更改API密钥，请先启用SerpAPI。
-                    </p>
-                  )}
                 </div>
               </div>
               
@@ -705,15 +750,42 @@ export const SettingsPage: React.FC = () => {
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       API密钥
+                      {searchProviders.tavily.has_api_key && (
+                        <span className="ml-2 text-xs text-green-600">✓ 已配置</span>
+                      )}
                     </label>
-                    <input
-                      type="password"
-                      placeholder="输入Tavily API密钥"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      value={searchProviders.tavily.api_key}
-                      onChange={(e) => handleSearchProviderChange('tavily', 'api_key', e.target.value)}
-                      disabled={searchProviders.tavily.has_api_key && !searchProviders.tavily.enabled}
-                    />
+                    <div className="relative">
+                      <input
+                        type={showSearchApiKeys.tavily ? 'text' : 'password'}
+                        placeholder={searchProviders.tavily.has_api_key ? "留空保持原密钥不变" : "输入Tavily API密钥"}
+                        className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        value={searchProviders.tavily.api_key}
+                        onChange={(e) => handleSearchProviderChange('tavily', 'api_key', e.target.value)}
+                        autoComplete="new-password"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSearchApiKeys(prev => ({ ...prev, tavily: !prev.tavily }))}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                        title={showSearchApiKeys.tavily ? "隐藏密钥" : "显示密钥"}
+                      >
+                        {showSearchApiKeys.tavily ? (
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                          </svg>
+                        ) : (
+                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                          </svg>
+                        )}
+                      </button>
+                    </div>
+                    {searchProviders.tavily.has_api_key && !searchProviders.tavily.api_key && (
+                      <p className="text-xs text-gray-500 mt-1">
+                        已保存密钥。输入新密钥可更新，留空则保持不变。
+                      </p>
+                    )}
                   </div>
                   
                   <div className="flex items-center">
@@ -748,12 +820,6 @@ export const SettingsPage: React.FC = () => {
                       {loadingSearchTest ? '测试中...' : '测试连接'}
                     </Button>
                   </div>
-                  
-                  {searchProviders.tavily.has_api_key && !searchProviders.tavily.enabled && (
-                    <p className="text-sm text-gray-500 mt-1">
-                      Tavily已配置但已禁用。要更改API密钥，请先启用Tavily。
-                    </p>
-                  )}
                 </div>
               </div>
               

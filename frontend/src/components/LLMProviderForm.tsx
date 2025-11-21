@@ -35,6 +35,30 @@ export const LLMProviderForm: React.FC<LLMProviderFormProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isValidating, setIsValidating] = useState(false)
   const [validationResult, setValidationResult] = useState<{ valid: boolean; message: string; error?: string } | null>(null)
+  const [showApiKey, setShowApiKey] = useState(false)
+
+  // Update form data when provider changes (for edit mode)
+  React.useEffect(() => {
+    if (provider && mode === 'edit') {
+      setFormData({
+        provider_name: provider.provider_name,
+        api_key: '', // Keep empty for security, user can input new key if needed
+        base_url: provider.base_url,
+        model: provider.model,
+        api_type: provider.api_type,
+        enabled: provider.enabled
+      })
+    } else if (mode === 'add') {
+      setFormData({
+        provider_name: '',
+        api_key: '',
+        base_url: 'https://api.openai.com/v1',
+        model: 'gpt-4',
+        api_type: 'openai',
+        enabled: true
+      })
+    }
+  }, [provider, mode, isOpen])
 
   const handleChange = (field: keyof LLMProviderConfig, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }))
@@ -58,7 +82,9 @@ export const LLMProviderForm: React.FC<LLMProviderFormProps> = ({
     if (!formData.provider_name.trim()) {
       newErrors.provider_name = '提供商名称不能为空'
     }
-    if (!formData.api_key.trim()) {
+    // In edit mode, API key is optional (can keep existing key)
+    // In add mode, API key is required
+    if (mode === 'add' && !formData.api_key.trim()) {
       newErrors.api_key = 'API密钥不能为空'
     }
     if (!formData.base_url.trim()) {
@@ -73,6 +99,16 @@ export const LLMProviderForm: React.FC<LLMProviderFormProps> = ({
   }
 
   const handleValidate = async () => {
+    // In edit mode, if no API key is provided, we can't validate
+    if (mode === 'edit' && !formData.api_key.trim()) {
+      setValidationResult({
+        valid: false,
+        message: '无法验证',
+        error: '请输入API密钥以验证连接，或直接保存以保持原有密钥'
+      })
+      return
+    }
+
     if (!validate()) return
 
     setIsValidating(true)
@@ -179,15 +215,49 @@ export const LLMProviderForm: React.FC<LLMProviderFormProps> = ({
           ]}
         />
 
-        <Input
-          label="API密钥"
-          type="password"
-          value={formData.api_key}
-          onChange={(e) => handleChange('api_key', e.target.value)}
-          error={errors.api_key}
-          placeholder="sk-..."
-          helperText={mode === 'edit' && provider?.has_api_key ? '留空则保持原密钥不变' : ''}
-        />
+        <div className="relative">
+          <label className="block text-sm font-medium text-gray-700 mb-1">
+            API密钥
+            {mode === 'edit' && provider?.has_api_key && (
+              <span className="ml-2 text-xs text-green-600">✓ 已配置</span>
+            )}
+          </label>
+          <div className="relative">
+            <input
+              type={showApiKey ? 'text' : 'password'}
+              value={formData.api_key}
+              onChange={(e) => handleChange('api_key', e.target.value)}
+              placeholder={mode === 'edit' && provider?.has_api_key ? "留空保持原密钥不变" : "sk-..."}
+              className={`w-full px-3 py-2 pr-10 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                errors.api_key ? 'border-red-500' : 'border-gray-300'
+              }`}
+              autoComplete="new-password"
+            />
+            <button
+              type="button"
+              onClick={() => setShowApiKey(!showApiKey)}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+              title={showApiKey ? "隐藏密钥" : "显示密钥"}
+            >
+              {showApiKey ? (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+                </svg>
+              ) : (
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                </svg>
+              )}
+            </button>
+          </div>
+          {errors.api_key && (
+            <p className="text-sm text-red-600 mt-1">{errors.api_key}</p>
+          )}
+          {mode === 'edit' && provider?.has_api_key && !formData.api_key && (
+            <p className="text-xs text-gray-500 mt-1">已保存密钥。输入新密钥可更新，留空则保持不变。</p>
+          )}
+        </div>
 
         <Input
           label="Base URL"
