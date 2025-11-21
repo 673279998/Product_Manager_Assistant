@@ -7,3 +7,5 @@ export * from './useDocuments';
 export * from './useHistory';
 export * from './useFavorites';
 export * from './useExportImport';
+export * from './useErrorHandler';
+export * from './useLoadingState';
