@@ -100,15 +100,26 @@ export const LLMProviderForm: React.FC<LLMProviderFormProps> = ({
     try {
       await onSubmit(formData)
       onClose()
-      // Reset form
-      setFormData({
-        provider_name: '',
-        api_key: '',
-        base_url: 'https://api.openai.com/v1',
-        model: 'gpt-4',
-        api_type: 'openai',
-        enabled: true
-      })
+      // Reset form - but don't clear the API key field in edit mode
+      if (mode === 'add') {
+        setFormData({
+          provider_name: '',
+          api_key: '',
+          base_url: 'https://api.openai.com/v1',
+          model: 'gpt-4',
+          api_type: 'openai',
+          enabled: true
+        })
+      } else {
+        setFormData({
+          provider_name: provider?.provider_name || '',
+          api_key: '',
+          base_url: provider?.base_url || 'https://api.openai.com/v1',
+          model: provider?.model || 'gpt-4',
+          api_type: provider?.api_type || 'openai',
+          enabled: provider?.enabled ?? true
+        })
+      }
       setValidationResult(null)
     } catch (error: any) {
       setErrors({ submit: error.message || '保存失败' })

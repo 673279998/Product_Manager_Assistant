@@ -171,8 +171,8 @@ export const SettingsPage: React.FC = () => {
           api_type: config.api_type,
           enabled: config.enabled
         }
-        // Only include api_key if it's provided
-        if (config.api_key) {
+        // Only include api_key if it's provided and not empty
+        if (config.api_key && config.api_key.trim()) {
           updateData.api_key = config.api_key
         }
         await updateLLMProvider(config.provider_name, updateData)
@@ -182,6 +182,7 @@ export const SettingsPage: React.FC = () => {
         await addLLMProvider(config)
         toast.success('LLM提供商添加成功')
       }
+      // Reload data after successful save
       await loadData()
       setShowLLMForm(false)
       setEditingLLMProvider(null)
@@ -666,14 +667,6 @@ export const SettingsPage: React.FC = () => {
                   </div>
                   
                   <div className="flex space-x-2">
-                    <input
-                      type="password"
-                      placeholder="输入SerpAPI密钥"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      value={searchProviders.serpapi.api_key}
-                      onChange={(e) => handleSearchProviderChange('serpapi', 'api_key', e.target.value)}
-                      disabled={searchProviders.serpapi.has_api_key && !searchProviders.serpapi.enabled}
-                    />
                     <Button 
                       variant="primary" 
                       onClick={() => handleUpdateSearchProvider('serpapi', {
@@ -737,14 +730,6 @@ export const SettingsPage: React.FC = () => {
                   </div>
                   
                   <div className="flex space-x-2">
-                    <input
-                      type="password"
-                      placeholder="输入Tavily API密钥"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      value={searchProviders.tavily.api_key}
-                      onChange={(e) => handleSearchProviderChange('tavily', 'api_key', e.target.value)}
-                      disabled={searchProviders.tavily.has_api_key && !searchProviders.tavily.enabled}
-                    />
                     <Button 
                       variant="primary" 
                       onClick={() => handleUpdateSearchProvider('tavily', {

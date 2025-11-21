@@ -68,49 +68,64 @@ class ConfigService:
             "mcpServers": {}
         }
     
-    def get_config(self) -> Dict[str, Any]:
-        """Get full configuration (with decrypted sensitive values)"""
-        config_copy = json.loads(json.dumps(self._config))  # Deep copy
-        
-        # Decrypt LLM provider API keys
-        if "llm_providers" in config_copy:
-            for provider_name, provider_config in config_copy["llm_providers"].items():
-                if "api_key" in provider_config and provider_config["api_key"]:
-                    try:
-                        provider_config["api_key"] = decrypt_value(provider_config["api_key"])
-                    except Exception:
-                        # If decryption fails, keep the encrypted value as is
-                        # This allows the API to continue working even if some keys can't be decrypted
-                        import logging
-                        logging.warning(f"Failed to decrypt API key for LLM provider {provider_name}, keeping encrypted value")
-                        provider_config["api_key"] = ""
-        
-        # Decrypt search provider API keys
-        if "search_providers" in config_copy:
-            for provider_name, provider_config in config_copy["search_providers"].items():
-                if "api_key" in provider_config and provider_config["api_key"]:
-                    try:
-                        provider_config["api_key"] = decrypt_value(provider_config["api_key"])
-                    except Exception:
-                        # If decryption fails, keep the encrypted value as is
-                        import logging
-                        logging.warning(f"Failed to decrypt API key for search provider {provider_name}, keeping encrypted value")
-                        provider_config["api_key"] = ""
-        
-        # Decrypt MCP server environment variables
-        if "mcpServers" in config_copy:
-            for server_name, server_config in config_copy["mcpServers"].items():
-                if "env" in server_config:
-                    for key, value in server_config["env"].items():
-                        if value:
-                            try:
-                                server_config["env"][key] = decrypt_value(value)
-                            except Exception:
-                                # If decryption fails, keep the encrypted value as is
-                                import logging
-                                logging.warning(f"Failed to decrypt environment variable {key} for MCP server {server_name}, keeping encrypted value")
-                                server_config["env"][key] = ""
-        
+    def get_config(self) -> Dict[str, Any]:
+        """Get full configuration (with decrypted sensitive values)"""
+        config_copy = json.loads(json.dumps(self._config))  # Deep copy
+        
+        # Decrypt LLM provider API keys
+        if "llm_providers" in config_copy:
+            for provider_name, provider_config in config_copy["llm_providers"].items():
+                if "api_key" in provider_config and provider_config["api_key"]:
+                    try:
+                        decrypted_key = decrypt_value(provider_config["api_key"])
+                        # Only set decrypted key if it's not empty and not the encrypted marker
+                        if decrypted_key and not decrypted_key.startswith("ENC:"):
+                            provider_config["api_key"] = decrypted_key
+                        else:
+                            # If decryption returns empty or encrypted marker, keep original
+                            pass
+                    except Exception as e:
+                        # If decryption fails, keep the encrypted value as is but mark as having key
+                        import logging
+                        logging.warning(f"Failed to decrypt API key for LLM provider {provider_name}: {e}")
+                        # Don't set to empty string, keep the encrypted value
+                        pass
+        
+        # Decrypt search provider API keys
+        if "search_providers" in config_copy:
+            for provider_name, provider_config in config_copy["search_providers"].items():
+                if "api_key" in provider_config and provider_config["api_key"]:
+                    try:
+                        decrypted_key = decrypt_value(provider_config["api_key"])
+                        # Only set decrypted key if it's not empty and not the encrypted marker
+                        if decrypted_key and not decrypted_key.startswith("ENC:"):
+                            provider_config["api_key"] = decrypted_key
+                        else:
+                            # If decryption returns empty or encrypted marker, keep original
+                            pass
+                    except Exception as e:
+                        # If decryption fails, keep the encrypted value as is
+                        import logging
+                        logging.warning(f"Failed to decrypt API key for search provider {provider_name}: {e}")
+                        # Don't set to empty string, keep the encrypted value
+                        pass
+        
+        # Decrypt MCP server environment variables
+        if "mcpServers" in config_copy:
+            for server_name, server_config in config_copy["mcpServers"].items():
+                if "env" in server_config:
+                    for key, value in server_config["env"].items():
+                        if value:
+                            try:
+                                decrypted_value = decrypt_value(value)
+                                if decrypted_value and not decrypted_value.startswith("ENC:"):
+                                    server_config["env"][key] = decrypted_value
+                            except Exception as e:
+                                # If decryption fails, keep the encrypted value as is
+                                import logging
+                                logging.warning(f"Failed to decrypt environment variable {key} for MCP server {server_name}: {e}")
+                                pass
+        
         return config_copy
     
     def update_config(self, config: Dict[str, Any]):
@@ -182,8 +197,25 @@ class ConfigService:
         if "llm_providers" not in self._config:
             self._config["llm_providers"] = {}
         
-        # Encrypt the API key before storing
-        encrypted_key = encrypt_value(api_key)
+        # Get existing provider to preserve current API key if not updating
+        existing_provider = self._config["llm_providers"].get(provider_name, {})
+        
+        # Only encrypt the API key if it's provided and different from existing
+        encrypted_key = existing_provider.get("api_key", "")
+        if api_key and api_key.strip():
+            # If the API key is different from the existing one, encrypt it
+            existing_decrypted = ""
+            try:
+                if existing_provider.get("api_key"):
+                    existing_decrypted = decrypt_value(existing_provider["api_key"])
+            except:
+                existing_decrypted = ""
+            
+            if api_key != existing_decrypted:
+                encrypted_key = encrypt_value(api_key)
+        elif not api_key.strip():
+            # If API key is empty, keep the existing one
+            pass
         
         self._config["llm_providers"][provider_name] = {
             "api_key": encrypted_key,
@@ -242,11 +274,25 @@ class ConfigService:
         if "search_providers" not in self._config:
             self._config["search_providers"] = {}
         
-        # Only encrypt the API key if it exists and is not already encrypted
-        # Check if it's already encrypted by seeing if it starts with 'ENC:'
-        encrypted_key = api_key
-        if api_key and not api_key.startswith('ENC:'):
-            encrypted_key = encrypt_value(api_key)
+        # Get existing provider to preserve current API key if not updating
+        existing_provider = self._config["search_providers"].get(provider_name, {})
+        
+        # Only encrypt the API key if it's provided and different from existing
+        encrypted_key = existing_provider.get("api_key", "")
+        if api_key and api_key.strip():
+            # If the API key is different from the existing one, encrypt it
+            existing_decrypted = ""
+            try:
+                if existing_provider.get("api_key"):
+                    existing_decrypted = decrypt_value(existing_provider["api_key"])
+            except:
+                existing_decrypted = ""
+            
+            if api_key != existing_decrypted:
+                encrypted_key = encrypt_value(api_key)
+        elif not api_key.strip():
+            # If API key is empty, keep the existing one
+            pass
         
         # Update the provider
         self._config["search_providers"][provider_name] = {
