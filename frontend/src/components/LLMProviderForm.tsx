@@ -138,11 +138,15 @@ export const LLMProviderForm: React.FC<LLMProviderFormProps> = ({
 
     try {
       // Check if API key is masked (contains bullet points)
+      // If it contains bullets, it's either unchanged masked key or partially modified
+      // In both cases, we should keep the existing key
       const isMasked = formData.api_key.includes('•')
+      
+      // If masked and in edit mode, send empty to keep existing
+      // If not masked or in add mode, send the actual key
       const submitData = {
         ...formData,
-        // If masked, send empty string to keep existing key
-        api_key: isMasked ? '' : formData.api_key
+        api_key: (mode === 'edit' && isMasked) ? '' : formData.api_key
       }
       
       await onSubmit(submitData)
@@ -229,7 +233,7 @@ export const LLMProviderForm: React.FC<LLMProviderFormProps> = ({
               type={showApiKey ? 'text' : 'password'}
               value={formData.api_key}
               onChange={(e) => handleChange('api_key', e.target.value)}
-              placeholder={mode === 'edit' && provider?.has_api_key ? "留空保持原密钥不变" : "sk-..."}
+              placeholder={mode === 'add' ? "sk-..." : ""}
               className={`w-full px-3 py-2 pr-10 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                 errors.api_key ? 'border-red-500' : 'border-gray-300'
               }`}

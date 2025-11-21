@@ -680,7 +680,7 @@ export const SettingsPage: React.FC = () => {
                     <div className="relative">
                       <input
                         type={showSearchApiKeys.serpapi ? 'text' : 'password'}
-                        placeholder={searchProviders.serpapi.has_api_key ? "留空保持原密钥不变" : "输入SerpAPI密钥"}
+                        placeholder={!searchProviders.serpapi.has_api_key ? "输入SerpAPI密钥" : ""}
                         className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                         value={searchProviders.serpapi.api_key}
                         onChange={(e) => handleSearchProviderChange('serpapi', 'api_key', e.target.value)}
@@ -764,7 +764,7 @@ export const SettingsPage: React.FC = () => {
                     <div className="relative">
                       <input
                         type={showSearchApiKeys.tavily ? 'text' : 'password'}
-                        placeholder={searchProviders.tavily.has_api_key ? "留空保持原密钥不变" : "输入Tavily API密钥"}
+                        placeholder={!searchProviders.tavily.has_api_key ? "输入Tavily API密钥" : ""}
                         className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                         value={searchProviders.tavily.api_key}
                         onChange={(e) => handleSearchProviderChange('tavily', 'api_key', e.target.value)}
