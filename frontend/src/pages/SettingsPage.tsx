@@ -5,6 +5,7 @@ import { LLMProviderList } from '../components/LLMProviderList'
 import { MCPServerForm } from '../components/MCPServerForm'
 import { MCPServerList } from '../components/MCPServerList'
 import { ConfirmModal } from '../components/Modal'
+import { ImportPreviewModal } from '../components/ImportPreviewModal'
 import { useToast } from '../components/Toast'
 import { Loading } from '../components/Loading'
 import {
@@ -19,6 +20,14 @@ import {
   getMCPTools,
   testMCPServer
 } from '../services/configService'
+import {
+  downloadProjectExport,
+  downloadAllProjectsExport,
+  validateImportData,
+  importProject,
+  readJSONFile
+} from '../services/exportImportService'
+import { getAllProjects } from '../services/projectService'
 import type {
   LLMProvider,
   LLMProviderConfig,
@@ -26,8 +35,14 @@ import type {
   MCPServerConfig,
   MCPToolInfo
 } from '../types/config'
+import type {
+  ImportPreview,
+  ImportValidationError,
+  ProjectExport
+} from '../services/exportImportService'
+import type { Project } from '../types/project'
 
-type TabType = 'llm' | 'mcp' | 'search'
+type TabType = 'llm' | 'mcp' | 'search' | 'data'
 
 export const SettingsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('llm')
@@ -48,6 +63,19 @@ export const SettingsPage: React.FC = () => {
   const [editingMCPServer, setEditingMCPServer] = useState<{ name: string; config: MCPServerConfig } | null>(null)
   const [deletingMCPServer, setDeletingMCPServer] = useState<string | null>(null)
 
+  // Data Management state
+  const [projects, setProjects] = useState<Project[]>([])
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('')
+  const [exportingProject, setExportingProject] = useState(false)
+  const [exportingAll, setExportingAll] = useState(false)
+  const [importFile, setImportFile] = useState<File | null>(null)
+  const [importPreview, setImportPreview] = useState<ImportPreview | undefined>()
+  const [importErrors, setImportErrors] = useState<ImportValidationError[]>([])
+  const [showImportPreview, setShowImportPreview] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [importData, setImportData] = useState<ProjectExport | null>(null)
+  const [projectExists, setProjectExists] = useState(false)
+
   // Load data
   useEffect(() => {
     loadData()
@@ -67,6 +95,12 @@ export const SettingsPage: React.FC = () => {
         ])
         setMcpServers(serversData.servers)
         setMcpTools(toolsData.tools)
+      } else if (activeTab === 'data') {
+        const response = await getAllProjects()
+        setProjects(response.projects)
+        if (response.projects.length > 0 && !selectedProjectId) {
+          setSelectedProjectId(response.projects[0].id)
+        }
       }
     } catch (error: any) {
       toast.error(error.message || '加载配置失败')
@@ -263,6 +297,117 @@ export const SettingsPage: React.FC = () => {
   }
 
   // ============================================================================
+  // Data Management handlers
+  // ============================================================================
+
+  const handleExportProject = async () => {
+    if (!selectedProjectId) {
+      toast.error('请选择要导出的项目')
+      return
+    }
+
+    setExportingProject(true)
+    try {
+      await downloadProjectExport(selectedProjectId)
+      toast.success('项目导出成功')
+    } catch (error: any) {
+      toast.error(error.response?.data?.detail || error.message || '导出失败')
+    } finally {
+      setExportingProject(false)
+    }
+  }
+
+  const handleExportAll = async () => {
+    setExportingAll(true)
+    try {
+      await downloadAllProjectsExport()
+      toast.success('所有项目导出成功')
+    } catch (error: any) {
+      toast.error(error.response?.data?.detail || error.message || '导出失败')
+    } finally {
+      setExportingAll(false)
+    }
+  }
+
+  const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+
+    // Check file type
+    if (!file.name.endsWith('.json')) {
+      toast.error('请选择JSON格式的文件')
+      return
+    }
+
+    setImportFile(file)
+
+    try {
+      // Read and parse file
+      const data = await readJSONFile(file)
+      setImportData(data)
+
+      // Validate data
+      const validation = await validateImportData(data)
+      
+      if (validation.valid && validation.preview) {
+        setImportPreview(validation.preview)
+        setImportErrors([])
+        
+        // Check if project exists
+        const exists = projects.some(p => p.id === validation.preview?.project_id)
+        setProjectExists(exists)
+        
+        setShowImportPreview(true)
+      } else {
+        setImportErrors(validation.errors)
+        setImportPreview(undefined)
+        setShowImportPreview(true)
+      }
+    } catch (error: any) {
+      toast.error(error.message || '文件读取失败')
+    }
+
+    // Reset file input
+    event.target.value = ''
+  }
+
+  const handleImportConfirm = async (overwrite: boolean) => {
+    if (!importData) return
+
+    setImporting(true)
+    try {
+      const result = await importProject(importData, overwrite)
+      
+      if (result.success) {
+        toast.success(result.message)
+        setShowImportPreview(false)
+        setImportFile(null)
+        setImportData(null)
+        setImportPreview(undefined)
+        setImportErrors([])
+        
+        // Reload projects
+        await loadData()
+      } else {
+        toast.error(result.message)
+      }
+    } catch (error: any) {
+      toast.error(error.response?.data?.detail || error.message || '导入失败')
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  const handleImportCancel = () => {
+    setShowImportPreview(false)
+    setImportFile(null)
+    setImportData(null)
+    setImportPreview(undefined)
+    setImportErrors([])
+    setProjectExists(false)
+  }
+
+  // ============================================================================
   // Render
   // ============================================================================
 
@@ -308,6 +453,18 @@ export const SettingsPage: React.FC = () => {
             `}
           >
             搜索提供商
+          </button>
+          <button
+            onClick={() => setActiveTab('data')}
+            className={`
+              py-2 px-1 border-b-2 font-medium text-sm
+              ${activeTab === 'data'
+                ? 'border-blue-500 text-blue-600'
+                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+              }
+            `}
+          >
+            数据管理
           </button>
         </nav>
       </div>
@@ -378,6 +535,171 @@ export const SettingsPage: React.FC = () => {
               </div>
             </div>
           )}
+
+          {/* Data Management Tab */}
+          {activeTab === 'data' && (
+            <div className="space-y-6">
+              <div>
+                <p className="text-gray-600 mb-4">
+                  导出和导入项目数据，用于备份或在不同设备间迁移
+                </p>
+              </div>
+
+              {/* Export Section */}
+              <div className="bg-white border border-gray-200 rounded-lg p-6">
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                  导出项目
+                </h3>
+
+                {/* Export Single Project */}
+                <div className="mb-6">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    导出单个项目
+                  </label>
+                  <div className="flex space-x-3">
+                    <select
+                      value={selectedProjectId}
+                      onChange={(e) => setSelectedProjectId(e.target.value)}
+                      className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      disabled={projects.length === 0}
+                    >
+                      {projects.length === 0 ? (
+                        <option value="">暂无项目</option>
+                      ) : (
+                        projects.map((project) => (
+                          <option key={project.id} value={project.id}>
+                            {project.name}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                    <Button
+                      onClick={handleExportProject}
+                      disabled={!selectedProjectId || exportingProject || projects.length === 0}
+                    >
+                      {exportingProject ? (
+                        <>
+                          <svg className="animate-spin -ml-1 mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                          </svg>
+                          导出中...
+                        </>
+                      ) : (
+                        '导出为JSON'
+                      )}
+                    </Button>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">
+                    导出项目的所有数据，包括分析报告、创新建议和文档
+                  </p>
+                </div>
+
+                {/* Export All Projects */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    导出所有项目
+                  </label>
+                  <Button
+                    onClick={handleExportAll}
+                    disabled={exportingAll || projects.length === 0}
+                    variant="secondary"
+                  >
+                    {exportingAll ? (
+                      <>
+                        <svg className="animate-spin -ml-1 mr-2 h-4 w-4" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                        </svg>
+                        导出中...
+                      </>
+                    ) : (
+                      <>
+                        <svg className="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        导出所有项目为ZIP
+                      </>
+                    )}
+                  </Button>
+                  <p className="text-xs text-gray-500 mt-2">
+                    将所有项目打包为ZIP文件，方便批量备份
+                  </p>
+                </div>
+              </div>
+
+              {/* Import Section */}
+              <div className="bg-white border border-gray-200 rounded-lg p-6">
+                <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                  导入项目
+                </h3>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    选择JSON文件
+                  </label>
+                  <div className="flex items-center space-x-3">
+                    <label className="flex-1 cursor-pointer">
+                      <div className="flex items-center justify-center px-4 py-3 border-2 border-dashed border-gray-300 rounded-lg hover:border-blue-400 transition-colors">
+                        <svg className="w-5 h-5 text-gray-400 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                        </svg>
+                        <span className="text-sm text-gray-600">
+                          {importFile ? importFile.name : '点击选择文件或拖拽到此处'}
+                        </span>
+                      </div>
+                      <input
+                        type="file"
+                        accept=".json"
+                        onChange={handleFileSelect}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">
+                    仅支持JSON格式的项目导出文件
+                  </p>
+                </div>
+
+                {/* Import Info */}
+                <div className="mt-4 bg-blue-50 border border-blue-200 rounded-lg p-4">
+                  <div className="flex items-start">
+                    <svg className="w-5 h-5 text-blue-600 mt-0.5 mr-3 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+                    </svg>
+                    <div className="text-sm text-blue-800">
+                      <p className="font-medium mb-1">导入说明</p>
+                      <ul className="list-disc list-inside space-y-1 text-blue-700">
+                        <li>选择文件后会自动验证数据格式</li>
+                        <li>如果项目ID已存在，可以选择覆盖或跳过</li>
+                        <li>导入前会显示预览信息供确认</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Statistics */}
+              {projects.length > 0 && (
+                <div className="bg-gray-50 border border-gray-200 rounded-lg p-6">
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">
+                    数据统计
+                  </h3>
+                  <div className="flex justify-center">
+                    <div className="text-center">
+                      <div className="text-4xl font-bold text-blue-600">
+                        {projects.length}
+                      </div>
+                      <div className="text-sm text-gray-600 mt-2">项目总数</div>
+                      <p className="text-xs text-gray-500 mt-2">
+                        可导出的项目数量
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </>
       )}
 
@@ -427,6 +749,17 @@ export const SettingsPage: React.FC = () => {
         message={`确定要删除服务器 "${deletingMCPServer}" 吗？此操作无法撤销。`}
         confirmText="删除"
         variant="danger"
+      />
+
+      {/* Import Preview Modal */}
+      <ImportPreviewModal
+        isOpen={showImportPreview}
+        onClose={handleImportCancel}
+        onConfirm={handleImportConfirm}
+        preview={importPreview}
+        errors={importErrors}
+        loading={importing}
+        projectExists={projectExists}
       />
     </div>
   )
