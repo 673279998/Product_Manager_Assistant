@@ -562,6 +562,45 @@ npm install -g npx
 - 检查API提供商服务状态
 - 增加超时时间配置
 
+#### 6. Windows下中文显示乱码
+
+**问题**: 双击start.bat后中文显示为乱码
+
+**原因**: Windows CMD默认使用GBK编码，而脚本使用UTF-8编码
+
+**解决方法**:
+
+**方法1：使用最新版本的start.bat（推荐）**
+- 最新版本已自动设置UTF-8编码
+- 重新下载或更新start.bat文件
+
+**方法2：使用PowerShell运行**
+```powershell
+# 在PowerShell中运行
+.\start.bat
+```
+
+**方法3：手动设置CMD编码**
+```bash
+# 在运行start.bat之前执行
+chcp 65001
+
+# 然后运行
+start.bat
+```
+
+**方法4：修改CMD默认编码**
+1. 打开注册表编辑器（regedit）
+2. 导航到：`HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Command Processor`
+3. 新建字符串值：`Autorun`
+4. 设置值为：`chcp 65001`
+5. 重启CMD
+
+**方法5：使用Windows Terminal（推荐）**
+- 下载并安装Windows Terminal
+- 自动支持UTF-8编码
+- 更好的显示效果
+
 ### 日志查看
 
 ```bash

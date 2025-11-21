@@ -1,6 +1,7 @@
 @echo off
-REM 食品产品经理助手 - Windows 启动脚本
+REM Food Product Manager Assistant - Windows Startup Script
 
+chcp 65001 >nul 2>&1
 setlocal enabledelayedexpansion
 
 echo ==========================================
@@ -8,7 +9,7 @@ echo 食品产品经理助手 - 启动脚本
 echo ==========================================
 echo.
 
-REM 检查Python版本
+REM Check Python version
 echo 检查Python版本...
 python --version >nul 2>&1
 if errorlevel 1 (
@@ -21,7 +22,7 @@ if errorlevel 1 (
 for /f "tokens=2" %%i in ('python --version 2^>^&1') do set PYTHON_VERSION=%%i
 echo [成功] Python %PYTHON_VERSION%
 
-REM 检查Node.js版本
+REM Check Node.js version
 echo 检查Node.js版本...
 node --version >nul 2>&1
 if errorlevel 1 (
@@ -41,24 +42,24 @@ echo ==========================================
 
 cd backend
 
-REM 创建虚拟环境（如果不存在）
+REM Create virtual environment if not exists
 if not exist "venv" (
-    echo 创建Python虚拟环境...
+    echo 创建虚拟环境...
     python -m venv venv
     echo [成功] 虚拟环境已创建
 )
 
-REM 激活虚拟环境
+REM Activate virtual environment
 echo 激活虚拟环境...
 call venv\Scripts\activate.bat
 
-REM 安装依赖
+REM Install dependencies
 echo 安装Python依赖...
 python -m pip install --quiet --upgrade pip
 pip install --quiet -r requirements.txt
 echo [成功] Python依赖已安装
 
-REM 初始化数据库
+REM Initialize database
 if not exist "..\data\database.db" (
     echo 初始化数据库...
     if not exist "..\data" mkdir ..\data
@@ -66,7 +67,7 @@ if not exist "..\data\database.db" (
     echo [成功] 数据库已初始化
 )
 
-REM 运行数据库迁移
+REM Run database migration
 if exist "migrate_add_indexes.py" (
     echo 运行数据库迁移...
     python migrate_add_indexes.py
@@ -82,7 +83,7 @@ echo ==========================================
 
 cd frontend
 
-REM 安装依赖
+REM Install dependencies
 if not exist "node_modules" (
     echo 安装Node.js依赖...
     call npm install
@@ -98,10 +99,10 @@ echo ==========================================
 echo 启动后端服务...
 echo ==========================================
 
-REM 创建日志目录
+REM Create logs directory
 if not exist "logs" mkdir logs
 
-REM 检查端口8000是否被占用
+REM Check if port 8000 is in use
 netstat -ano | findstr :8000 | findstr LISTENING >nul 2>&1
 if not errorlevel 1 (
     echo [警告] 端口8000已被占用
@@ -119,13 +120,13 @@ echo 后端服务启动中...
 echo 后端API: http://localhost:8000
 echo API文档: http://localhost:8000/docs
 
-REM 启动后端（在新窗口）
+REM Start backend in new window
 start "食品产品经理助手 - 后端" /min cmd /c "uvicorn app.main:app --host 0.0.0.0 --port 8000 > ..\logs\backend.log 2>&1"
 
-REM 等待后端启动
+REM Wait for backend to start
 timeout /t 5 >nul
 
-REM 检查后端是否启动成功
+REM Check if backend started successfully
 netstat -ano | findstr :8000 | findstr LISTENING >nul 2>&1
 if errorlevel 1 (
     echo [错误] 后端服务启动失败
@@ -143,7 +144,7 @@ echo ==========================================
 echo 启动前端服务...
 echo ==========================================
 
-REM 检查端口5173是否被占用
+REM Check if port 5173 is in use
 netstat -ano | findstr :5173 | findstr LISTENING >nul 2>&1
 if not errorlevel 1 (
     echo [警告] 端口5173已被占用
@@ -159,13 +160,13 @@ cd frontend
 echo 前端服务启动中...
 echo 前端应用: http://localhost:5173
 
-REM 启动前端（在新窗口）
+REM Start frontend in new window
 start "食品产品经理助手 - 前端" /min cmd /c "npm run dev > ..\logs\frontend.log 2>&1"
 
-REM 等待前端启动
+REM Wait for frontend to start
 timeout /t 8 >nul
 
-REM 检查前端是否启动成功
+REM Check if frontend started successfully
 netstat -ano | findstr :5173 | findstr LISTENING >nul 2>&1
 if errorlevel 1 (
     echo [错误] 前端服务启动失败
@@ -198,15 +199,25 @@ echo 查看日志:
 echo   type logs\backend.log
 echo   type logs\frontend.log
 echo.
-echo 按任意键打开浏览器...
-pause >nul
+echo 正在打开浏览器...
+timeout /t 2 >nul
 
-REM 打开浏览器
+REM Open browser
 start http://localhost:5173
 
 echo.
-echo 应用正在运行中...
-echo 关闭此窗口不会停止应用
-echo 使用 stop.bat 停止应用
+echo ==========================================
+echo 重要提示
+echo ==========================================
 echo.
-pause
+echo 应用正在后台运行中...
+echo.
+echo 前后端服务已在独立窗口中启动
+echo 您可以安全地关闭此窗口
+echo.
+echo 停止应用请运行: stop.bat
+echo.
+echo ==========================================
+echo.
+echo 按任意键关闭此窗口（不影响应用运行）...
+pause >nul

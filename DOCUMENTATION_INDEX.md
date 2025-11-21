@@ -32,6 +32,12 @@
    - 故障排查
    - 安全问题
 
+3.2. **[WINDOWS_GUIDE.md](WINDOWS_GUIDE.md)** - Windows使用指南
+   - 中文乱码解决
+   - 权限问题
+   - 性能优化
+   - 常见问题
+
 4. **[DEPLOYMENT.md](DEPLOYMENT.md)** - 部署和运维指南
    - 本地开发部署
    - 生产环境部署

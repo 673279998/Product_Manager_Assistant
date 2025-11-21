@@ -1,5 +1,7 @@
 @echo off
-REM 食品产品经理助手 - Windows 停止脚本
+REM Food Product Manager Assistant - Windows Stop Script
+
+chcp 65001 >nul 2>&1
 
 echo ==========================================
 echo 食品产品经理助手 - 停止脚本

@@ -219,6 +219,7 @@ food-product-manager-assistant/
 - **[快速入门](QUICKSTART.md)** - 5分钟快速上手指南
 - **[配置指南](CONFIGURATION.md)** - 详细的配置说明和最佳实践
 - **[MCP配置FAQ](MCP_FAQ.md)** - MCP配置常见问题解答
+- **[Windows使用指南](WINDOWS_GUIDE.md)** - Windows用户专用指南
 - **[API文档](API_DOCUMENTATION.md)** - 完整的REST API参考
 - **[部署指南](DEPLOYMENT.md)** - 详细的部署和运维指南
 - **[环境配置](.env.example)** - 环境变量配置示例
