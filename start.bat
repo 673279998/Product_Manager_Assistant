@@ -120,7 +120,7 @@ echo 后端服务启动中...
 echo 后端API: http://localhost:8000
 echo API文档: http://localhost:8000/docs
 
-REM Start backend in new window
+REM Start backend in new window (minimized, logs to file)
 start "食品产品经理助手 - 后端" /min cmd /c "uvicorn app.main:app --host 0.0.0.0 --port 8000 > ..\logs\backend.log 2>&1"
 
 REM Wait for backend to start

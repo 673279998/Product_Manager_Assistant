@@ -41,11 +41,11 @@ export const DashboardPage: React.FC = () => {
       
       // Load projects
       const projectsResponse = await getAllProjects()
-      const projects = projectsResponse.projects
+      const projects = projectsResponse?.projects || []
       
       // Load history
       const historyResponse = await getAllHistory({ limit: 5 })
-      const history = historyResponse.history
+      const history = historyResponse?.history || []
       
       // Calculate statistics
       const activeProjects = projects.filter(p => p.status === 'active').length
@@ -70,9 +70,10 @@ export const DashboardPage: React.FC = () => {
       setRecentProjects(sortedProjects.slice(0, 3))
       
       setRecentHistory(history)
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to load dashboard data:', error)
-      toast.error('加载仪表盘数据失败')
+      const errorMessage = error?.response?.data?.detail || error?.message || '加载仪表盘数据失败'
+      toast.error(errorMessage)
     } finally {
       setLoading(false)
     }
