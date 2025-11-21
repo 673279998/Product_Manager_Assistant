@@ -27,7 +27,7 @@ def get_document_service(
 ) -> DocumentService:
     """获取文档服务实例"""
     config = config_service.get_config()
-    llm_service = LLMService(config.llm_providers)
+    llm_service = LLMService(config.get("llm_providers", {}))
     return DocumentService(db, llm_service)
 
 
