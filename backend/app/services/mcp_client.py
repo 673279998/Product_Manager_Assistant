@@ -173,13 +173,8 @@ class MCPClient:
             )
             
             # Connect with timeout
-            stdio_transport = await asyncio.wait_for(
-                stdio_client(server_params),
-                timeout=self._connection_timeout
-            )
-            
-            # Create session
-            read_stream, write_stream = stdio_transport
+            async with stdio_client(server_params) as stdio_transport:
+                read_stream, write_stream = stdio_transport
             session = ClientSession(read_stream, write_stream)
             
             # Initialize session with timeout
@@ -440,9 +435,9 @@ class MCPClient:
             session = await self.connect_server(server_name)
             yield session
         finally:
-            # Keep connection alive for reuse
-            # Only disconnect on explicit disconnect_server call
-            pass
+            # Disconnect when exiting context manager
+            if session:
+                await self.disconnect_server(server_name)
 
 
 # Global MCP client instance
@@ -468,9 +463,13 @@ def get_mcp_client(mcp_servers_config: Optional[Dict[str, Any]] = None) -> Optio
     
     if mcp_servers_config is not None:
         # Reinitialize with new config
-        _mcp_client = MCPClient(mcp_servers_config) if mcp_servers_config else None
+        if mcp_servers_config:
+            _mcp_client = MCPClient(mcp_servers_config)
+        else:
+            _mcp_client = None
     elif _mcp_client is None and mcp_servers_config is None:
         # No config provided and no existing client
+        logger.warning("MCP client not initialized. Provide server config or call get_mcp_client(mcp_servers_config).")
         return None
     
     return _mcp_client
