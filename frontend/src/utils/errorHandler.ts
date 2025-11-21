@@ -17,9 +17,38 @@ export interface AppError {
 }
 
 /**
+ * Check if error is a cancelled request (should not be shown to user)
+ */
+export const isCancelledError = (error: unknown): boolean => {
+  if (error && typeof error === 'object') {
+    // Check for our custom cancelled flag
+    if ('isCancelled' in error && (error as any).isCancelled === true) {
+      return true
+    }
+    // Check for axios cancel
+    if ('message' in error && typeof (error as any).message === 'string') {
+      const message = (error as any).message.toLowerCase()
+      if (message.includes('cancel') || message.includes('abort')) {
+        return true
+      }
+    }
+  }
+  return false
+}
+
+/**
  * Convert various error types to a standardized AppError
  */
 export const normalizeError = (error: unknown): AppError => {
+  // Check if it's a cancelled request - return a special error
+  if (isCancelledError(error)) {
+    return {
+      message: '', // Empty message for cancelled requests
+      code: 'CANCELLED',
+      details: error
+    }
+  }
+
   // Already an AppError
   if (isAppError(error)) {
     return error
@@ -248,4 +277,36 @@ export const getErrorMessageWithRetry = (error: unknown): string => {
   }
 
   return baseMessage
+}
+
+/**
+ * Safely show error in toast - returns true if error should be shown
+ * Returns false for cancelled requests (should not show to user)
+ */
+export const shouldShowError = (error: unknown): boolean => {
+  // Don't show cancelled requests
+  if (isCancelledError(error)) {
+    return false
+  }
+  
+  // Don't show empty error messages
+  const normalized = normalizeError(error)
+  if (!normalized.message || normalized.message.trim() === '') {
+    return false
+  }
+  
+  return true
+}
+
+/**
+ * Get error message for toast display (returns null if shouldn't show)
+ */
+export const getToastErrorMessage = (error: unknown, fallbackMessage: string = '操作失败'): string | null => {
+  // Don't show cancelled requests
+  if (!shouldShowError(error)) {
+    return null
+  }
+  
+  const message = getErrorMessage(error)
+  return message || fallbackMessage
 }

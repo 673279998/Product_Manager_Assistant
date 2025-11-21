@@ -46,7 +46,7 @@ export const ProjectsPage: React.FC = () => {
       const response = await getAllProjects()
       setProjects(response.projects)
     } catch (error) {
-      toast.error('加载项目失败')
+      toast.error(error) // Pass error object directly
       console.error('Failed to load projects:', error)
     } finally {
       setLoading(false)
@@ -122,7 +122,7 @@ export const ProjectsPage: React.FC = () => {
       handleCloseModal()
       loadProjects()
     } catch (error) {
-      toast.error(modalMode === 'create' ? '创建项目失败' : '更新项目失败')
+      toast.error(error) // Pass error object directly
       console.error('Failed to save project:', error)
     }
   }
@@ -136,7 +136,7 @@ export const ProjectsPage: React.FC = () => {
       handleCloseModal()
       loadProjects()
     } catch (error) {
-      toast.error('删除项目失败')
+      toast.error(error) // Pass error object directly
       console.error('Failed to delete project:', error)
     }
   }

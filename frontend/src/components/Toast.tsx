@@ -1,5 +1,6 @@
 import React from 'react'
 import { create } from 'zustand'
+import { shouldShowError, getToastErrorMessage } from '../utils/errorHandler'
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info'
 
@@ -44,8 +45,19 @@ export const useToast = () => {
   return {
     success: (message: string, duration?: number) =>
       addToast({ type: 'success', message, duration }),
-    error: (message: string, duration?: number) =>
-      addToast({ type: 'error', message, duration }),
+    error: (messageOrError: string | unknown, duration?: number) => {
+      // If it's an error object, check if it should be shown
+      if (typeof messageOrError !== 'string') {
+        const errorMessage = getToastErrorMessage(messageOrError, '操作失败')
+        if (errorMessage) {
+          addToast({ type: 'error', message: errorMessage, duration })
+        }
+        // If errorMessage is null, don't show toast (cancelled request)
+        return
+      }
+      // If it's a string, show it directly
+      addToast({ type: 'error', message: messageOrError, duration })
+    },
     warning: (message: string, duration?: number) =>
       addToast({ type: 'warning', message, duration }),
     info: (message: string, duration?: number) =>
