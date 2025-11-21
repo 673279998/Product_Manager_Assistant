@@ -25,12 +25,23 @@ export const isCancelledError = (error: unknown): boolean => {
     if ('isCancelled' in error && (error as any).isCancelled === true) {
       return true
     }
-    // Check for axios cancel
+    // Check for axios cancel or abort
     if ('message' in error && typeof (error as any).message === 'string') {
       const message = (error as any).message.toLowerCase()
-      if (message.includes('cancel') || message.includes('abort')) {
+      if (message.includes('cancel') || message.includes('abort') || message.includes('cancelled')) {
         return true
       }
+    }
+    // Check for axios cancel error code
+    if ('code' in error) {
+      const code = (error as any).code
+      if (code === 'ERR_CANCELED' || code === 'ECONNABORTED') {
+        return true
+      }
+    }
+    // Check for axios isCancel flag
+    if ('__CANCEL__' in error || '__cancel__' in error) {
+      return true
     }
   }
   return false
@@ -309,4 +320,12 @@ export const getToastErrorMessage = (error: unknown, fallbackMessage: string = '
   
   const message = getErrorMessage(error)
   return message || fallbackMessage
+}
+
+/**
+ * Check if error should be logged to console
+ * Returns false for cancelled requests
+ */
+export const shouldLogError = (error: unknown): boolean => {
+  return !isCancelledError(error)
 }

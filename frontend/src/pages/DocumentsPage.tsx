@@ -213,7 +213,7 @@ export const DocumentsPage: React.FC = () => {
       setEditingDocument(updated)
     } catch (err: any) {
       console.error('Save failed:', err)
-      toast.error(err.response?.data?.detail || '保存失败')
+      toast.error(err) // Pass error object directly
     } finally {
       setIsSaving(false)
     }
@@ -245,7 +245,7 @@ export const DocumentsPage: React.FC = () => {
       handleCloseExportModal()
     } catch (err: any) {
       console.error('Export failed:', err)
-      toast.error(err.response?.data?.detail || '导出失败')
+      toast.error(err) // Pass error object directly
     } finally {
       setIsExporting(false)
     }
@@ -279,7 +279,7 @@ export const DocumentsPage: React.FC = () => {
       }
     } catch (err: any) {
       console.error('Delete failed:', err)
-      toast.error(err.response?.data?.detail || '删除失败')
+      toast.error(err) // Pass error object directly
     } finally {
       setIsDeleting(false)
     }

@@ -11,13 +11,17 @@
 ### 修复内容
 
 **修改的文件：**
-1. `frontend/src/lib/apiClient.ts` - 标记取消的请求
-2. `frontend/src/utils/errorHandler.ts` - 添加取消请求识别和过滤
+1. `frontend/src/lib/apiClient.ts` - 增强取消请求识别
+2. `frontend/src/utils/errorHandler.ts` - 更健壮的取消请求过滤
 3. `frontend/src/lib/queryClient.ts` - 不重试取消的请求
 4. `frontend/src/components/Toast.tsx` - 智能处理错误对象
 5. `frontend/src/hooks/useErrorHandler.ts` - 统一错误处理接口（新建）
-6. `frontend/src/pages/ProjectsPage.tsx` - 示例更新
-7. `QUICKSTART.md` - 添加故障排查说明
+6. `frontend/src/pages/ProjectsPage.tsx` - 更新错误处理
+7. `frontend/src/pages/DashboardPage.tsx` - 更新错误处理
+8. `frontend/src/pages/SettingsPage.tsx` - 更新所有错误处理
+9. `frontend/src/pages/InnovationPage.tsx` - 更新错误处理
+10. `frontend/src/pages/DocumentsPage.tsx` - 更新错误处理
+11. `QUICKSTART.md` - 添加故障排查说明
 
 **核心改进：**
 - ✅ 自动识别和过滤取消的请求

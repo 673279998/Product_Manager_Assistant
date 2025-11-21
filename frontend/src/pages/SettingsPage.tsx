@@ -103,7 +103,7 @@ export const SettingsPage: React.FC = () => {
         }
       }
     } catch (error: any) {
-      toast.error(error.message || '加载配置失败')
+      toast.error(error) // Pass error object directly
     } finally {
       setLoading(false)
     }
@@ -148,7 +148,7 @@ export const SettingsPage: React.FC = () => {
       setShowLLMForm(false)
       setEditingLLMProvider(null)
     } catch (error: any) {
-      toast.error(error.response?.data?.detail || error.message || '操作失败')
+      toast.error(error) // Pass error object directly
       throw error
     }
   }
@@ -181,7 +181,7 @@ export const SettingsPage: React.FC = () => {
       await loadData()
       setDeletingLLMProvider(null)
     } catch (error: any) {
-      toast.error(error.response?.data?.detail || error.message || '删除失败')
+      toast.error(error) // Pass error object directly
     }
   }
 
@@ -191,7 +191,7 @@ export const SettingsPage: React.FC = () => {
       toast.success('默认提供商设置成功')
       await loadData()
     } catch (error: any) {
-      toast.error(error.response?.data?.detail || error.message || '设置失败')
+      toast.error(error) // Pass error object directly
     }
   }
 
@@ -201,7 +201,7 @@ export const SettingsPage: React.FC = () => {
       toast.success(enabled ? '提供商已启用' : '提供商已禁用')
       await loadData()
     } catch (error: any) {
-      toast.error(error.response?.data?.detail || error.message || '操作失败')
+      toast.error(error) // Pass error object directly
     }
   }
 
@@ -253,7 +253,7 @@ export const SettingsPage: React.FC = () => {
       setShowMCPForm(false)
       setEditingMCPServer(null)
     } catch (error: any) {
-      toast.error(error.response?.data?.detail || error.message || '操作失败')
+      toast.error(error) // Pass error object directly
     }
   }
 
@@ -279,7 +279,7 @@ export const SettingsPage: React.FC = () => {
       await loadData()
       setDeletingMCPServer(null)
     } catch (error: any) {
-      toast.error(error.response?.data?.detail || error.message || '删除失败')
+      toast.error(error) // Pass error object directly
     }
   }
 
@@ -292,7 +292,7 @@ export const SettingsPage: React.FC = () => {
         toast.error(result.error || result.message)
       }
     } catch (error: any) {
-      toast.error(error.response?.data?.detail || error.message || '测试失败')
+      toast.error(error) // Pass error object directly
     }
   }
 
@@ -311,7 +311,7 @@ export const SettingsPage: React.FC = () => {
       await downloadProjectExport(selectedProjectId)
       toast.success('项目导出成功')
     } catch (error: any) {
-      toast.error(error.response?.data?.detail || error.message || '导出失败')
+      toast.error(error) // Pass error object directly
     } finally {
       setExportingProject(false)
     }
@@ -323,7 +323,7 @@ export const SettingsPage: React.FC = () => {
       await downloadAllProjectsExport()
       toast.success('所有项目导出成功')
     } catch (error: any) {
-      toast.error(error.response?.data?.detail || error.message || '导出失败')
+      toast.error(error) // Pass error object directly
     } finally {
       setExportingAll(false)
     }
@@ -364,7 +364,7 @@ export const SettingsPage: React.FC = () => {
         setShowImportPreview(true)
       }
     } catch (error: any) {
-      toast.error(error.message || '文件读取失败')
+      toast.error(error) // Pass error object directly
     }
 
     // Reset file input
@@ -392,7 +392,7 @@ export const SettingsPage: React.FC = () => {
         toast.error(result.message)
       }
     } catch (error: any) {
-      toast.error(error.response?.data?.detail || error.message || '导入失败')
+      toast.error(error) // Pass error object directly
     } finally {
       setImporting(false)
     }
@@ -525,13 +525,102 @@ export const SettingsPage: React.FC = () => {
 
           {/* Search Provider Tab */}
           {activeTab === 'search' && (
-            <div>
-              <p className="text-gray-600 mb-4">
-                配置传统搜索API (SerpAPI、Tavily)
-              </p>
-              <div className="text-center py-8 text-gray-500">
-                <p>搜索提供商配置功能即将推出</p>
-                <p className="text-sm mt-2">目前可以使用MCP服务器进行搜索</p>
+            <div className="space-y-6">
+              {/* SerpAPI Configuration */}
+              <div className="border rounded-lg p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-lg font-medium text-gray-900">SerpAPI</h3>
+                  <span className="text-sm text-gray-500">传统搜索API</span>
+                </div>
+                
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      API密钥
+                    </label>
+                    <input
+                      type="password"
+                      placeholder="输入SerpAPI密钥"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  
+                  <div className="flex items-center">
+                    <input
+                      type="checkbox"
+                      id="serpapi-enabled"
+                      className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                    />
+                    <label htmlFor="serpapi-enabled" className="ml-2 block text-sm text-gray-900">
+                      启用SerpAPI
+                    </label>
+                  </div>
+                  
+                  <div className="flex space-x-2">
+                    <Button variant="primary">保存</Button>
+                    <Button variant="secondary">测试连接</Button>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Tavily Configuration */}
+              <div className="border rounded-lg p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-lg font-medium text-gray-900">Tavily</h3>
+                  <span className="text-sm text-gray-500">AI优化搜索</span>
+                </div>
+                
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      API密钥
+                    </label>
+                    <input
+                      type="password"
+                      placeholder="输入Tavily API密钥"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    />
+                  </div>
+                  
+                  <div className="flex items-center">
+                    <input
+                      type="checkbox"
+                      id="tavily-enabled"
+                      className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                    />
+                    <label htmlFor="tavily-enabled" className="ml-2 block text-sm text-gray-900">
+                      启用Tavily
+                    </label>
+                  </div>
+                  
+                  <div className="flex space-x-2">
+                    <Button variant="primary">保存</Button>
+                    <Button variant="secondary">测试连接</Button>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Info Box */}
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <div className="flex">
+                  <div className="flex-shrink-0">
+                    <svg className="h-5 w-5 text-blue-400" viewBox="0 0 20 20" fill="currentColor">
+                      <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+                    </svg>
+                  </div>
+                  <div className="ml-3">
+                    <h3 className="text-sm font-medium text-blue-800">
+                      关于传统搜索API
+                    </h3>
+                    <div className="mt-2 text-sm text-blue-700">
+                      <p>传统搜索API需要付费订阅。推荐使用免费的MCP搜索工具（如SearXNG）。</p>
+                      <ul className="list-disc list-inside mt-2 space-y-1">
+                        <li>SerpAPI: <a href="https://serpapi.com/" target="_blank" rel="noopener noreferrer" className="underline">获取API密钥</a></li>
+                        <li>Tavily: <a href="https://tavily.com/" target="_blank" rel="noopener noreferrer" className="underline">获取API密钥</a></li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           )}

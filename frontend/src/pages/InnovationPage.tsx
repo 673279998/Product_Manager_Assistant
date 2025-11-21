@@ -157,7 +157,7 @@ export const InnovationPage: React.FC = () => {
       handleCloseRatingModal()
     } catch (err: any) {
       console.error('Rating failed:', err)
-      toast.error(err.response?.data?.detail || '评分失败')
+      toast.error(err) // Pass error object directly
     } finally {
       setIsRating(false)
     }

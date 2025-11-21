@@ -9,6 +9,7 @@ import { Select } from '../components/Select'
 import { Modal } from '../components/Modal'
 import { Loading } from '../components/Loading'
 import { useToast } from '../components/Toast'
+import { shouldLogError } from '../utils/errorHandler'
 import type { Project, ProjectCreate, ProjectUpdate } from '../types/project'
 import {
   getAllProjects,
@@ -45,9 +46,11 @@ export const ProjectsPage: React.FC = () => {
       setLoading(true)
       const response = await getAllProjects()
       setProjects(response.projects)
-    } catch (error) {
-      toast.error(error) // Pass error object directly
-      console.error('Failed to load projects:', error)
+    } catch (error: any) {
+      if (shouldLogError(error)) {
+        console.error('Failed to load projects:', error)
+      }
+      toast.error(error)
     } finally {
       setLoading(false)
     }

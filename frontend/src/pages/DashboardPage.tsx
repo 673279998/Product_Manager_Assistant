@@ -8,6 +8,7 @@ import { Loading } from '../components/Loading'
 import { useToast } from '../components/Toast'
 import { getAllProjects } from '../services/projectService'
 import { getAllHistory } from '../services/historyService'
+import { shouldLogError } from '../utils/errorHandler'
 import type { Project } from '../types/project'
 import type { History } from '../types/history'
 
@@ -71,9 +72,10 @@ export const DashboardPage: React.FC = () => {
       
       setRecentHistory(history)
     } catch (error: any) {
-      console.error('Failed to load dashboard data:', error)
-      const errorMessage = error?.response?.data?.detail || error?.message || '加载仪表盘数据失败'
-      toast.error(errorMessage)
+      if (shouldLogError(error)) {
+        console.error('Failed to load dashboard data:', error)
+      }
+      toast.error(error)
     } finally {
       setLoading(false)
     }

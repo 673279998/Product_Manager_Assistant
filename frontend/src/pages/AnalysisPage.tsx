@@ -12,6 +12,7 @@ import { IngredientForm } from '../components/analysis/IngredientForm'
 import { IngredientResult } from '../components/analysis/IngredientResult'
 import { Loading } from '../components/Loading'
 import { useToast } from '../components/Toast'
+import { shouldLogError } from '../utils/errorHandler'
 import { getAllProjects } from '../services/projectService'
 import { getLLMProviders } from '../services/configService'
 import {
@@ -54,9 +55,12 @@ export const AnalysisPage: React.FC = () => {
       if (providersList.length === 0) {
         setError('请先在设置页面配置至少一个 LLM 提供商')
       }
-    } catch (err) {
-      console.error('Failed to load LLM providers:', err)
-      setError('加载 LLM 提供商失败')
+    } catch (err: any) {
+      // Don't log or show error for cancelled requests
+      if (shouldLogError(err)) {
+        console.error('Failed to load LLM providers:', err)
+        setError('加载 LLM 提供商失败')
+      }
     }
   }
 
@@ -64,8 +68,10 @@ export const AnalysisPage: React.FC = () => {
     try {
       const response = await getAllProjects()
       setProjects(response.projects)
-    } catch (err) {
-      console.error('Failed to load projects:', err)
+    } catch (err: any) {
+      if (shouldLogError(err)) {
+        console.error('Failed to load projects:', err)
+      }
     }
   }
 
