@@ -9,7 +9,16 @@ from contextlib import asynccontextmanager
 
 try:
     from mcp import ClientSession, StdioServerParameters
-    from mcp.client.stdio import stdio_client
+    try:
+        from mcp.client.stdio import stdio_client
+    except ImportError:
+        # Try alternative import paths
+        try:
+            from mcp.client import stdio_client
+        except ImportError:
+            # If still fails, set to None to indicate import failure
+            stdio_client = None
+            raise
     MCP_AVAILABLE = True
 except ImportError:
     MCP_AVAILABLE = False
@@ -173,8 +182,22 @@ class MCPClient:
             )
             
             # Connect with timeout
-            async with stdio_client(server_params) as stdio_transport:
-                read_stream, write_stream = stdio_transport
+            # Check if stdio_client is available
+            if stdio_client is None:
+                raise MCPException("stdio_client not available. Please check MCP package installation.")
+            
+            # Get the context manager
+            stdio_transport = stdio_client(server_params)
+            
+            # Initialize the context manager if it's an async context manager
+            if hasattr(stdio_transport, '__aenter__'):
+                try:
+                    stdio_transport = await stdio_transport.__aenter__()
+                except Exception as e:
+                    logger.error(f"Failed to initialize stdio transport: {e}")
+                    raise MCPException(f"Failed to initialize stdio transport: {str(e)}")
+            
+            read_stream, write_stream = stdio_transport
             session = ClientSession(read_stream, write_stream)
             
             # Initialize session with timeout
@@ -434,10 +457,16 @@ class MCPClient:
         try:
             session = await self.connect_server(server_name)
             yield session
+        except Exception as e:
+            logger.error(f"Error in managed connection for {server_name}: {e}")
+            raise MCPException(f"Error in managed connection for {server_name}: {str(e)}")
         finally:
             # Disconnect when exiting context manager
             if session:
-                await self.disconnect_server(server_name)
+                try:
+                    await self.disconnect_server(server_name)
+                except Exception as e:
+                    logger.warning(f"Error disconnecting from {server_name}: {e}")
 
 
 # Global MCP client instance
