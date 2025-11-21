@@ -67,6 +67,7 @@ class LLMProviderResponse(BaseModel):
     api_type: str
     enabled: bool
     has_api_key: bool = Field(..., description="Whether API key is configured (not the actual key)")
+    api_key_masked: str = Field(default="", description="Masked API key for display")
 
 
 class LLMProvidersListResponse(BaseModel):
@@ -122,6 +123,7 @@ class SearchProviderResponse(BaseModel):
     provider_name: str
     enabled: bool
     has_api_key: bool
+    api_key_masked: str = Field(default="", description="Masked API key for display")
 
 
 class SearchProvidersListResponse(BaseModel):

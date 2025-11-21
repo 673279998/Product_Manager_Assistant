@@ -137,7 +137,8 @@ export const SettingsPage: React.FC = () => {
           if (providers[providerName]) {
             providers[providerName].enabled = provider.enabled
             providers[providerName].has_api_key = provider.has_api_key
-            // Keep api_key empty - we'll use placeholder to show it's configured
+            // Show masked API key if configured
+            providers[providerName].api_key = provider.api_key_masked || ''
           }
         }
         
@@ -352,10 +353,13 @@ export const SettingsPage: React.FC = () => {
     try {
       setUpdatingSearchProviders(true)
       
-      // If API key is empty, send empty string (backend will keep existing key)
+      // Check if API key is masked (contains bullet points)
+      const isMasked = data.api_key.includes('•')
+      
       await updateSearchProvider({
         provider_name: providerName as 'serpapi' | 'tavily',
-        api_key: data.api_key,
+        // If masked, send empty string to keep existing key
+        api_key: isMasked ? '' : data.api_key,
         enabled: data.enabled
       })
       
@@ -374,14 +378,17 @@ export const SettingsPage: React.FC = () => {
       
       const data = searchProviders[providerName]
       
-      // If API key is empty and already configured, we can't test without the actual key
-      if (!data.api_key && data.has_api_key) {
-        toast.error('无法测试：请输入API密钥以测试连接')
+      // Check if API key is masked
+      const isMasked = data.api_key.includes('•')
+      
+      // If API key is masked, we can't test without the actual key
+      if (isMasked) {
+        toast.error('无法测试：请清除并输入新的API密钥以测试连接')
         setLoadingSearchTest(false)
         return
       }
       
-      // If API key is empty and not configured, show error
+      // If API key is empty, show error
       if (!data.api_key) {
         toast.error('请先输入API密钥')
         setLoadingSearchTest(false)
@@ -697,9 +704,9 @@ export const SettingsPage: React.FC = () => {
                         )}
                       </button>
                     </div>
-                    {searchProviders.serpapi.has_api_key && !searchProviders.serpapi.api_key && (
+                    {searchProviders.serpapi.has_api_key && searchProviders.serpapi.api_key.includes('•') && (
                       <p className="text-xs text-gray-500 mt-1">
-                        已保存密钥。输入新密钥可更新，留空则保持不变。
+                        已保存密钥（已掩码显示）。清除并输入新密钥可更新。
                       </p>
                     )}
                   </div>
@@ -781,9 +788,9 @@ export const SettingsPage: React.FC = () => {
                         )}
                       </button>
                     </div>
-                    {searchProviders.tavily.has_api_key && !searchProviders.tavily.api_key && (
+                    {searchProviders.tavily.has_api_key && searchProviders.tavily.api_key.includes('•') && (
                       <p className="text-xs text-gray-500 mt-1">
-                        已保存密钥。输入新密钥可更新，留空则保持不变。
+                        已保存密钥（已掩码显示）。清除并输入新密钥可更新。
                       </p>
                     )}
                   </div>

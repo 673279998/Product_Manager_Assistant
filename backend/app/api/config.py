@@ -51,15 +51,20 @@ async def get_llm_providers():
         providers = config_service.get_llm_providers()
         default_provider = config_service.get_default_provider()
         
+        # Import mask function
+        from ..services.config_service import mask_api_key
+        
         provider_list = []
         for name, config in providers.items():
+            api_key = config.get("api_key", "")
             provider_list.append(LLMProviderResponse(
                 provider_name=name,
                 base_url=config.get("base_url", ""),
                 model=config.get("model", ""),
                 api_type=config.get("api_type", "openai"),
                 enabled=config.get("enabled", True),
-                has_api_key=bool(config.get("api_key"))
+                has_api_key=bool(api_key),
+                api_key_masked=mask_api_key(api_key) if api_key else ""
             ))
         
         return LLMProvidersListResponse(
@@ -297,12 +302,17 @@ async def get_search_providers():
         providers = config_service.get_search_providers()
         config = config_service.get_config()
         
+        # Import mask function
+        from ..services.config_service import mask_api_key
+        
         provider_list = []
         for name, config_data in providers.items():
+            api_key = config_data.get("api_key", "")
             provider_list.append(SearchProviderResponse(
                 provider_name=name,
                 enabled=config_data.get("enabled", False),
-                has_api_key=bool(config_data.get("api_key"))
+                has_api_key=bool(api_key),
+                api_key_masked=mask_api_key(api_key) if api_key else ""
             ))
         
         return SearchProvidersListResponse(

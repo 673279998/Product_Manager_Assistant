@@ -42,7 +42,7 @@ export const LLMProviderForm: React.FC<LLMProviderFormProps> = ({
     if (provider && mode === 'edit') {
       setFormData({
         provider_name: provider.provider_name,
-        api_key: '', // Keep empty for security, user can input new key if needed
+        api_key: provider.api_key_masked || '', // Show masked key
         base_url: provider.base_url,
         model: provider.model,
         api_type: provider.api_type,
@@ -99,12 +99,15 @@ export const LLMProviderForm: React.FC<LLMProviderFormProps> = ({
   }
 
   const handleValidate = async () => {
-    // In edit mode, if no API key is provided, we can't validate
-    if (mode === 'edit' && !formData.api_key.trim()) {
+    // Check if API key is masked
+    const isMasked = formData.api_key.includes('•')
+    
+    // In edit mode, if API key is masked or empty, we can't validate
+    if (mode === 'edit' && (isMasked || !formData.api_key.trim())) {
       setValidationResult({
         valid: false,
         message: '无法验证',
-        error: '请输入API密钥以验证连接，或直接保存以保持原有密钥'
+        error: '请清除并输入新的API密钥以验证连接，或直接保存以保持原有密钥'
       })
       return
     }
@@ -134,9 +137,17 @@ export const LLMProviderForm: React.FC<LLMProviderFormProps> = ({
     setIsSubmitting(true)
 
     try {
-      await onSubmit(formData)
+      // Check if API key is masked (contains bullet points)
+      const isMasked = formData.api_key.includes('•')
+      const submitData = {
+        ...formData,
+        // If masked, send empty string to keep existing key
+        api_key: isMasked ? '' : formData.api_key
+      }
+      
+      await onSubmit(submitData)
       onClose()
-      // Reset form - but don't clear the API key field in edit mode
+      // Reset form
       if (mode === 'add') {
         setFormData({
           provider_name: '',
@@ -145,15 +156,6 @@ export const LLMProviderForm: React.FC<LLMProviderFormProps> = ({
           model: 'gpt-4',
           api_type: 'openai',
           enabled: true
-        })
-      } else {
-        setFormData({
-          provider_name: provider?.provider_name || '',
-          api_key: '',
-          base_url: provider?.base_url || 'https://api.openai.com/v1',
-          model: provider?.model || 'gpt-4',
-          api_type: provider?.api_type || 'openai',
-          enabled: provider?.enabled ?? true
         })
       }
       setValidationResult(null)
@@ -254,8 +256,8 @@ export const LLMProviderForm: React.FC<LLMProviderFormProps> = ({
           {errors.api_key && (
             <p className="text-sm text-red-600 mt-1">{errors.api_key}</p>
           )}
-          {mode === 'edit' && provider?.has_api_key && !formData.api_key && (
-            <p className="text-xs text-gray-500 mt-1">已保存密钥。输入新密钥可更新，留空则保持不变。</p>
+          {mode === 'edit' && provider?.has_api_key && formData.api_key.includes('•') && (
+            <p className="text-xs text-gray-500 mt-1">已保存密钥（已掩码显示）。清除并输入新密钥可更新。</p>
           )}
         </div>
 

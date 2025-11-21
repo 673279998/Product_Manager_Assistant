@@ -9,6 +9,7 @@ export interface LLMProvider {
   api_type: 'openai' | 'anthropic'
   enabled: boolean
   has_api_key: boolean
+  api_key_masked: string
 }
 
 export interface LLMProviderConfig {
@@ -43,6 +44,7 @@ export interface SearchProvider {
   provider_name: string
   enabled: boolean
   has_api_key: boolean
+  api_key_masked: string
 }
 
 export interface SearchProvidersListResponse {

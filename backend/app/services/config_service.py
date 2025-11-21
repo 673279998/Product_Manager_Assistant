@@ -7,6 +7,18 @@ from typing import Dict, Any, Optional
 from ..core.encryption import encrypt_value, decrypt_value
 
 
+def mask_api_key(api_key: str) -> str:
+    """
+    Mask API key for display purposes
+    Shows first 4 and last 4 characters, masks the rest
+    """
+    if not api_key or len(api_key) < 8:
+        return "••••••••"
+    
+    # Show first 4 and last 4 characters
+    return f"{api_key[:4]}{'•' * (len(api_key) - 8)}{api_key[-4:]}"
+
+
 class ConfigService:
     """Service for managing encrypted configuration"""
     
