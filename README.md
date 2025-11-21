@@ -30,14 +30,47 @@ AI驱动的食品产品开发助手，帮助产品经理更高效地完成市场
 
 ## 快速开始
 
-### 系统要求
+> 💡 **新用户？** 查看[快速入门指南](QUICKSTART.md)，5分钟快速上手！
+
+### 使用启动脚本（推荐）
+
+最简单的方式是使用提供的启动脚本：
+
+**Linux/macOS:**
+```bash
+chmod +x start.sh stop.sh
+./start.sh
+```
+
+**Windows:**
+```bash
+start.bat
+```
+
+脚本会自动：
+- 检查系统要求
+- 创建虚拟环境
+- 安装所有依赖
+- 初始化数据库
+- 启动前后端服务
+
+停止应用：
+```bash
+# Linux/macOS
+./stop.sh
+
+# Windows
+stop.bat
+```
+
+### 手动安装
+
+#### 系统要求
 
 - Python 3.10 或更高版本
 - Node.js 18 或更高版本
 - (可选) uv/uvx - 用于运行Python MCP服务器
 - (可选) npx - 用于运行Node.js MCP服务器
-
-### 安装步骤
 
 #### 1. 克隆项目
 
@@ -62,6 +95,12 @@ source venv/bin/activate
 
 # 安装依赖
 pip install -r requirements.txt
+
+# 初始化数据库
+python -c "from app.models.database import init_db; init_db()"
+
+# 运行数据库迁移
+python migrate_add_indexes.py
 ```
 
 #### 3. 前端设置
@@ -73,30 +112,30 @@ cd frontend
 npm install
 ```
 
-### 运行应用
+#### 4. 启动服务
 
-#### 启动后端服务
-
+**后端:**
 ```bash
 cd backend
 # 确保虚拟环境已激活
 uvicorn app.main:app --reload --port 8000
 ```
 
-后端API将运行在 http://localhost:8000
-
-#### 启动前端开发服务器
-
+**前端:**
 ```bash
 cd frontend
 npm run dev
 ```
 
-前端应用将运行在 http://localhost:5173
+### 访问应用
+
+- 前端应用: http://localhost:5173
+- 后端API: http://localhost:8000
+- API文档: http://localhost:8000/docs
 
 ## 配置说明
 
-### LLM提供商配置
+### 快速配置
 
 首次使用需要在设置页面配置LLM提供商：
 
@@ -105,42 +144,24 @@ npm run dev
 3. 输入API密钥、Base URL、模型名称
 4. 验证连接并保存
 
-支持的配置示例：
+### 详细配置指南
 
-**OpenAI官方:**
-- API类型: openai
-- Base URL: https://api.openai.com/v1
-- 模型: gpt-4-turbo-preview
+完整的配置选项和示例请参考：
+- **[配置指南](CONFIGURATION.md)** - 详细的配置说明和最佳实践
 
-**Anthropic官方:**
-- API类型: anthropic
-- Base URL: https://api.anthropic.com
-- 模型: claude-3-opus-20240229
+### 支持的服务
 
-**兼容OpenAI格式的第三方服务:**
-- API类型: openai
-- Base URL: https://your-provider.com/v1
-- 模型: custom-model-name
+**LLM提供商:**
+- OpenAI官方 (GPT-4, GPT-3.5)
+- Anthropic官方 (Claude 3)
+- DeepSeek、智谱AI等兼容OpenAI格式的服务
+- 本地Ollama
 
-### 搜索服务配置
+**搜索服务:**
+- MCP搜索工具（推荐）: SearXNG、Brave Search、Exa等
+- 传统搜索API: SerpAPI、Tavily
 
-支持以下搜索方式：
-
-1. **传统搜索API**: SerpAPI、Tavily
-2. **MCP搜索工具**: Brave Search、SearXNG等
-
-MCP服务器配置示例：
-
-```json
-{
-  "mcpServers": {
-    "searxng-simple-mcp": {
-      "command": "uvx",
-      "args": ["--from", "iflow-mcp_searxng-simple-mcp", "searxng-simple-mcp"]
-    }
-  }
-}
-```
+详细配置方法请查看[配置指南](CONFIGURATION.md)
 
 ## 项目结构
 
@@ -191,9 +212,20 @@ food-product-manager-assistant/
 - 使用React Query管理服务端状态
 - 使用TailwindCSS编写样式
 
-## API文档
+## 文档
 
-启动后端服务后，访问以下地址查看API文档：
+### 完整文档
+
+- **[快速入门](QUICKSTART.md)** - 5分钟快速上手指南
+- **[配置指南](CONFIGURATION.md)** - 详细的配置说明和最佳实践
+- **[MCP配置FAQ](MCP_FAQ.md)** - MCP配置常见问题解答
+- **[API文档](API_DOCUMENTATION.md)** - 完整的REST API参考
+- **[部署指南](DEPLOYMENT.md)** - 详细的部署和运维指南
+- **[环境配置](.env.example)** - 环境变量配置示例
+
+### 在线API文档
+
+启动后端服务后，访问以下地址查看交互式API文档：
 
 - Swagger UI: http://localhost:8000/docs
 - ReDoc: http://localhost:8000/redoc
@@ -203,6 +235,7 @@ food-product-manager-assistant/
 - API密钥使用Fernet对称加密存储
 - 所有数据本地存储，不上传云端
 - 配置文件权限控制
+- 详细安全配置请参考[部署指南](DEPLOYMENT.md#安全配置)
 
 ## 常见问题
 
@@ -223,12 +256,48 @@ pip install uv
 - API密钥是否正确
 - Base URL是否正确
 - 网络连接是否正常
+- 详细故障排查请参考[部署指南](DEPLOYMENT.md#故障排查)
 
 ### 3. 前端无法连接后端
 
 确保：
 - 后端服务已启动在8000端口
 - 前端代理配置正确（vite.config.ts）
+
+### 4. 启动脚本执行失败
+
+**Linux/macOS:**
+```bash
+# 确保脚本有执行权限
+chmod +x start.sh stop.sh
+```
+
+**Windows:**
+```bash
+# 以管理员身份运行
+# 右键点击 start.bat -> 以管理员身份运行
+```
+
+更多问题请查看[部署指南](DEPLOYMENT.md#故障排查)
+
+## 性能优化
+
+应用已包含多项性能优化：
+- 数据库索引优化
+- React Query缓存
+- 虚拟滚动
+- 代码分割和懒加载
+
+详细优化配置请参考[部署指南](DEPLOYMENT.md#性能优化)
+
+## 备份和恢复
+
+重要数据文件位置：
+- 数据库: `data/database.db`
+- 配置文件: `data/config.json`
+- 导出文件: `data/exports/`
+
+备份策略请参考[部署指南](DEPLOYMENT.md#备份策略)
 
 ## 许可证
 
@@ -238,6 +307,22 @@ MIT License
 
 欢迎提交Issue和Pull Request！
 
+贡献指南：
+1. Fork本项目
+2. 创建特性分支 (`git checkout -b feature/AmazingFeature`)
+3. 提交更改 (`git commit -m 'Add some AmazingFeature'`)
+4. 推送到分支 (`git push origin feature/AmazingFeature`)
+5. 开启Pull Request
+
 ## 联系方式
 
 如有问题或建议，请通过Issue联系我们。
+
+## 致谢
+
+感谢以下开源项目：
+- [FastAPI](https://fastapi.tiangolo.com/) - 现代化的Python Web框架
+- [React](https://react.dev/) - 用户界面库
+- [Vite](https://vitejs.dev/) - 下一代前端构建工具
+- [TailwindCSS](https://tailwindcss.com/) - 实用优先的CSS框架
+- [MCP](https://modelcontextprotocol.io/) - Model Context Protocol
