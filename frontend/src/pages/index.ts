@@ -1,0 +1,7 @@
+export { DashboardPage } from './DashboardPage'
+export { ProjectsPage } from './ProjectsPage'
+export { AnalysisPage } from './AnalysisPage'
+export { InnovationPage } from './InnovationPage'
+export { DocumentsPage } from './DocumentsPage'
+export { HistoryPage } from './HistoryPage'
+export { SettingsPage } from './SettingsPage'
