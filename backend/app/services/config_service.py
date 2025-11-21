@@ -242,8 +242,13 @@ class ConfigService:
         if "search_providers" not in self._config:
             self._config["search_providers"] = {}
         
-        encrypted_key = encrypt_value(api_key) if api_key else ""
+        # Only encrypt the API key if it exists and is not already encrypted
+        # Check if it's already encrypted by seeing if it starts with 'ENC:'
+        encrypted_key = api_key
+        if api_key and not api_key.startswith('ENC:'):
+            encrypted_key = encrypt_value(api_key)
         
+        # Update the provider
         self._config["search_providers"][provider_name] = {
             "api_key": encrypted_key,
             "enabled": enabled

@@ -335,7 +335,8 @@ async def update_search_provider(provider: SearchProviderConfig):
         
         return SuccessResponse(
             success=True,
-            message=f"Search provider '{provider.provider_name}' configured successfully"
+            message=f"Search provider '{provider.provider_name}' configured successfully",
+            error=""
         )
     except Exception as e:
         logger.error(f"Error updating search provider: {e}")
@@ -359,7 +360,26 @@ async def test_search_provider(provider: SearchProviderConfig):
         if provider.provider_name == "serpapi":
             # Test SerpAPI
             try:
-                import serpapi
+                # Check if API key is provided
+                if not provider.api_key:
+                    return SuccessResponse(
+                        success=False,
+                        message="SerpAPI connection test failed",
+                        error="No API key provided"
+                    )
+                
+                # Try to import serpapi
+                try:
+                    import serpapi
+                except ImportError:
+                    logger.warning("SerpAPI library not installed")
+                    return SuccessResponse(
+                        success=False,
+                        message="SerpAPI library not installed",
+                        error="Please install SerpAPI library: pip install serpapi"
+                    )
+                
+                # Try to make a test API call
                 results = serpapi.search({
                     "q": "test query",
                     "api_key": provider.api_key,
@@ -370,7 +390,8 @@ async def test_search_provider(provider: SearchProviderConfig):
                 
                 return SuccessResponse(
                     success=True,
-                    message="SerpAPI connection test successful"
+                    message="SerpAPI connection test successful",
+                    error=""
                 )
             except Exception as e:
                 logger.warning(f"SerpAPI test failed: {e}")
@@ -383,7 +404,26 @@ async def test_search_provider(provider: SearchProviderConfig):
         elif provider.provider_name == "tavily":
             # Test Tavily
             try:
-                from tavily import TavilyClient
+                # Check if API key is provided
+                if not provider.api_key:
+                    return SuccessResponse(
+                        success=False,
+                        message="Tavily API connection test failed",
+                        error="No API key provided"
+                    )
+                
+                # Try to import tavily
+                try:
+                    from tavily import TavilyClient
+                except ImportError:
+                    logger.warning("Tavily library not installed")
+                    return SuccessResponse(
+                        success=False,
+                        message="Tavily library not installed",
+                        error="Please install Tavily library: pip install tavily"
+                    )
+                
+                # Try to make a test API call
                 client = TavilyClient(api_key=provider.api_key)
                 response = client.search(query="test query", max_results=1)
                 
@@ -391,7 +431,8 @@ async def test_search_provider(provider: SearchProviderConfig):
                 
                 return SuccessResponse(
                     success=True,
-                    message="Tavily API connection test successful"
+                    message="Tavily API connection test successful",
+                    error=""
                 )
             except Exception as e:
                 logger.warning(f"Tavily test failed: {e}")

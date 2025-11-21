@@ -77,6 +77,7 @@ export const SettingsPage: React.FC = () => {
   const [loadingSearchTest, setLoadingSearchTest] = useState(false)
   const [updatingSearchProviders, setUpdatingSearchProviders] = useState(false)
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
+  const [projects, setProjects] = useState<Project[]>([])
   const [exportingProject, setExportingProject] = useState(false)
   const [exportingAll, setExportingAll] = useState(false)
   const [importFile, setImportFile] = useState<File | null>(null)
