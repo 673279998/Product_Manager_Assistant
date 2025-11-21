@@ -4,6 +4,10 @@ REM Food Product Manager Assistant - Windows Startup Script
 chcp 65001 >nul 2>&1
 setlocal enabledelayedexpansion
 
+REM 禁用Conda自动激活，确保使用venv环境
+set CONDA_AUTO_ACTIVATE_BASE=false
+set PYTHONNOUSERSITE=1
+
 echo ==========================================
 echo 食品产品经理助手 - 启动脚本
 echo ==========================================
@@ -49,9 +53,20 @@ if not exist "venv" (
     echo [成功] 虚拟环境已创建
 )
 
+REM Deactivate any conda environment first
+if defined CONDA_DEFAULT_ENV (
+    echo 检测到Conda环境，正在切换到venv...
+    call conda deactivate 2>nul
+)
+
 REM Activate virtual environment
 echo 激活虚拟环境...
 call venv\Scripts\activate.bat
+
+REM Verify we're using the correct Python
+echo 验证Python环境...
+where python
+python -c "import sys; print(f'Python路径: {sys.executable}')"
 
 REM Install dependencies
 echo 安装Python依赖...
@@ -114,6 +129,12 @@ if not errorlevel 1 (
 )
 
 cd backend
+
+REM Deactivate conda if active
+if defined CONDA_DEFAULT_ENV (
+    call conda deactivate 2>nul
+)
+
 call venv\Scripts\activate.bat
 
 echo 后端服务启动中...
@@ -121,7 +142,8 @@ echo 后端API: http://localhost:8000
 echo API文档: http://localhost:8000/docs
 
 REM Start backend in new window (minimized, logs to file)
-start "食品产品经理助手 - 后端" /min cmd /c "uvicorn app.main:app --host 0.0.0.0 --port 8000 > ..\logs\backend.log 2>&1"
+REM Use full path to venv python to avoid conda interference
+start "食品产品经理助手 - 后端" /min cmd /c "call venv\Scripts\activate.bat && python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 > ..\logs\backend.log 2>&1"
 
 REM Wait for backend to start
 timeout /t 5 >nul

@@ -9,6 +9,7 @@ export default defineConfig({
       '/api': {
         target: 'http://localhost:8000',
         changeOrigin: true,
+        // 不重写路径，直接转发 /api/* 到后端
       }
     }
   }
