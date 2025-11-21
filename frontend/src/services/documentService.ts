@@ -1,7 +1,7 @@
 /**
  * Document service for API calls
  */
-import axios from 'axios'
+import apiClient from '../lib/apiClient'
 import type {
   DocumentTemplate,
   DocumentGenerateRequest,
@@ -11,13 +11,11 @@ import type {
   DocumentExportResponse
 } from '../types/document'
 
-const API_BASE_URL = 'http://localhost:8000'
-
 /**
  * Get all available document templates
  */
 export const getDocumentTemplates = async (): Promise<DocumentTemplate[]> => {
-  const response = await axios.get(`${API_BASE_URL}/api/documents/templates`)
+  const response = await apiClient.get('/api/documents/templates')
   return response.data
 }
 
@@ -27,7 +25,7 @@ export const getDocumentTemplates = async (): Promise<DocumentTemplate[]> => {
 export const generateDocument = async (
   request: DocumentGenerateRequest
 ): Promise<Document> => {
-  const response = await axios.post(`${API_BASE_URL}/api/documents/generate`, request)
+  const response = await apiClient.post('/api/documents/generate', request)
   return response.data
 }
 
@@ -35,7 +33,7 @@ export const generateDocument = async (
  * Get a document by ID
  */
 export const getDocument = async (documentId: string): Promise<Document> => {
-  const response = await axios.get(`${API_BASE_URL}/api/documents/${documentId}`)
+  const response = await apiClient.get(`/api/documents/${documentId}`)
   return response.data
 }
 
@@ -43,7 +41,7 @@ export const getDocument = async (documentId: string): Promise<Document> => {
  * Get all documents for a project
  */
 export const getProjectDocuments = async (projectId: string): Promise<Document[]> => {
-  const response = await axios.get(`${API_BASE_URL}/api/documents/project/${projectId}`)
+  const response = await apiClient.get(`/api/documents/project/${projectId}`)
   return response.data
 }
 
@@ -54,7 +52,7 @@ export const updateDocument = async (
   documentId: string,
   request: DocumentUpdateRequest
 ): Promise<Document> => {
-  const response = await axios.put(`${API_BASE_URL}/api/documents/${documentId}`, request)
+  const response = await apiClient.put(`/api/documents/${documentId}`, request)
   return response.data
 }
 
@@ -62,7 +60,7 @@ export const updateDocument = async (
  * Delete a document
  */
 export const deleteDocument = async (documentId: string): Promise<void> => {
-  await axios.delete(`${API_BASE_URL}/api/documents/${documentId}`)
+  await apiClient.delete(`/api/documents/${documentId}`)
 }
 
 /**
@@ -72,8 +70,8 @@ export const exportDocument = async (
   documentId: string,
   request: DocumentExportRequest
 ): Promise<DocumentExportResponse> => {
-  const response = await axios.post(
-    `${API_BASE_URL}/api/documents/${documentId}/export`,
+  const response = await apiClient.post(
+    `/api/documents/${documentId}/export`,
     request
   )
   return response.data

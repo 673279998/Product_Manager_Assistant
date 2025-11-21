@@ -2,10 +2,10 @@
  * Consumer Insights Analysis Result Display Component
  */
 import React from 'react'
-import type { ConsumerInsightsResult, SearchResult } from '../../types/analysis'
+import type { ConsumerInsightsResult as ConsumerInsightsResultType, SearchResult } from '../../types/analysis'
 
 interface ConsumerInsightsResultProps {
-  result: ConsumerInsightsResult
+  result: ConsumerInsightsResultType
   searchResults: SearchResult[]
   onSave?: () => void
   isSaving?: boolean

@@ -1,9 +1,7 @@
 /**
  * Export/Import service for project data
  */
-import axios from 'axios'
-
-const API_BASE_URL = 'http://localhost:8000/api'
+import apiClient from '../lib/apiClient'
 
 export interface ProjectExport {
   id: string
@@ -65,7 +63,7 @@ export interface ImportResponse {
  * Export a single project
  */
 export const exportProject = async (projectId: string): Promise<ExportResponse> => {
-  const response = await axios.post(`${API_BASE_URL}/export/project/${projectId}`)
+  const response = await apiClient.post(`/api/export/project/${projectId}`)
   return response.data
 }
 
@@ -73,7 +71,7 @@ export const exportProject = async (projectId: string): Promise<ExportResponse> 
  * Download a single project as JSON file
  */
 export const downloadProjectExport = async (projectId: string): Promise<void> => {
-  const response = await axios.get(`${API_BASE_URL}/export/project/${projectId}/download`, {
+  const response = await apiClient.get(`/api/export/project/${projectId}/download`, {
     responseType: 'blob'
   })
   
@@ -103,7 +101,7 @@ export const downloadProjectExport = async (projectId: string): Promise<void> =>
  * Export all projects
  */
 export const exportAllProjects = async (): Promise<ExportAllResponse> => {
-  const response = await axios.post(`${API_BASE_URL}/export/all`)
+  const response = await apiClient.post('/api/export/all')
   return response.data
 }
 
@@ -111,7 +109,7 @@ export const exportAllProjects = async (): Promise<ExportAllResponse> => {
  * Download all projects as ZIP file
  */
 export const downloadAllProjectsExport = async (): Promise<void> => {
-  const response = await axios.get(`${API_BASE_URL}/export/all/download`, {
+  const response = await apiClient.get('/api/export/all/download', {
     responseType: 'blob'
   })
   
@@ -130,7 +128,7 @@ export const downloadAllProjectsExport = async (): Promise<void> => {
  * Validate import data
  */
 export const validateImportData = async (data: any): Promise<ImportValidationResponse> => {
-  const response = await axios.post(`${API_BASE_URL}/import/validate`, data)
+  const response = await apiClient.post('/api/import/validate', data)
   return response.data
 }
 
@@ -141,7 +139,7 @@ export const importProject = async (
   data: ProjectExport,
   overwrite: boolean = false
 ): Promise<ImportResponse> => {
-  const response = await axios.post(`${API_BASE_URL}/import`, {
+  const response = await apiClient.post('/api/import', {
     data,
     overwrite
   })

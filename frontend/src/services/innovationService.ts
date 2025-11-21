@@ -1,7 +1,7 @@
 /**
  * Innovation Service - API calls for innovation features
  */
-import axios from 'axios'
+import apiClient from '../lib/apiClient'
 import type {
   InnovationGenerateRequest,
   InnovationGenerateResponse,
@@ -11,16 +11,14 @@ import type {
   InnovationListResponse
 } from '../types/innovation'
 
-const API_BASE_URL = 'http://localhost:8000'
-
 /**
  * Generate innovation suggestions
  */
 export const generateInnovations = async (
   request: InnovationGenerateRequest
 ): Promise<InnovationGenerateResponse> => {
-  const response = await axios.post<InnovationGenerateResponse>(
-    `${API_BASE_URL}/api/innovation/generate`,
+  const response = await apiClient.post<InnovationGenerateResponse>(
+    '/api/innovation/generate',
     request
   )
   return response.data
@@ -33,8 +31,8 @@ export const rateInnovation = async (
   innovationId: string,
   request: InnovationRateRequest
 ): Promise<InnovationRateResponse> => {
-  const response = await axios.post<InnovationRateResponse>(
-    `${API_BASE_URL}/api/innovation/${innovationId}/rate`,
+  const response = await apiClient.post<InnovationRateResponse>(
+    `/api/innovation/${innovationId}/rate`,
     request
   )
   return response.data
@@ -46,8 +44,8 @@ export const rateInnovation = async (
 export const getInnovation = async (
   innovationId: string
 ): Promise<InnovationResponse> => {
-  const response = await axios.get<InnovationResponse>(
-    `${API_BASE_URL}/api/innovation/${innovationId}`
+  const response = await apiClient.get<InnovationResponse>(
+    `/api/innovation/${innovationId}`
   )
   return response.data
 }
@@ -65,8 +63,8 @@ export const listInnovations = async (
   params.append('limit', limit.toString())
   params.append('offset', offset.toString())
 
-  const response = await axios.get<InnovationListResponse>(
-    `${API_BASE_URL}/api/innovation?${params.toString()}`
+  const response = await apiClient.get<InnovationListResponse>(
+    `/api/innovation?${params.toString()}`
   )
   return response.data
 }

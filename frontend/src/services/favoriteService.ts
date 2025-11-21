@@ -1,7 +1,7 @@
 /**
  * Favorite service - API calls for favorites management
  */
-import axios from 'axios'
+import apiClient from '../lib/apiClient'
 import type {
   Favorite,
   FavoriteCreate,
@@ -12,8 +12,6 @@ import type {
   FavoriteFolderListResponse,
 } from '../types/favorite'
 
-const API_BASE_URL = 'http://localhost:8000'
-
 // Favorite Folder APIs
 
 /**
@@ -22,8 +20,8 @@ const API_BASE_URL = 'http://localhost:8000'
 export const createFavoriteFolder = async (
   folder: FavoriteFolderCreate
 ): Promise<FavoriteFolder> => {
-  const response = await axios.post<FavoriteFolder>(
-    `${API_BASE_URL}/api/favorites/folders`,
+  const response = await apiClient.post<FavoriteFolder>(
+    '/api/favorites/folders',
     folder
   )
   return response.data
@@ -33,8 +31,8 @@ export const createFavoriteFolder = async (
  * Get all favorite folders
  */
 export const getAllFavoriteFolders = async (): Promise<FavoriteFolderListResponse> => {
-  const response = await axios.get<FavoriteFolderListResponse>(
-    `${API_BASE_URL}/api/favorites/folders`
+  const response = await apiClient.get<FavoriteFolderListResponse>(
+    '/api/favorites/folders'
   )
   return response.data
 }
@@ -43,7 +41,7 @@ export const getAllFavoriteFolders = async (): Promise<FavoriteFolderListRespons
  * Delete a favorite folder
  */
 export const deleteFavoriteFolder = async (folderId: string): Promise<void> => {
-  await axios.delete(`${API_BASE_URL}/api/favorites/folders/${folderId}`)
+  await apiClient.delete(`/api/favorites/folders/${folderId}`)
 }
 
 // Favorite APIs
@@ -54,8 +52,8 @@ export const deleteFavoriteFolder = async (folderId: string): Promise<void> => {
 export const createFavorite = async (
   favorite: FavoriteCreate
 ): Promise<Favorite> => {
-  const response = await axios.post<Favorite>(
-    `${API_BASE_URL}/api/favorites`,
+  const response = await apiClient.post<Favorite>(
+    '/api/favorites',
     favorite
   )
   return response.data
@@ -68,8 +66,8 @@ export const getAllFavorites = async (params?: {
   folder_id?: string
   item_type?: string
 }): Promise<FavoriteListResponse> => {
-  const response = await axios.get<FavoriteListResponse>(
-    `${API_BASE_URL}/api/favorites`,
+  const response = await apiClient.get<FavoriteListResponse>(
+    '/api/favorites',
     { params }
   )
   return response.data
@@ -81,8 +79,8 @@ export const getAllFavorites = async (params?: {
 export const deleteFavorite = async (
   favoriteId: string
 ): Promise<FavoriteDeleteResponse> => {
-  const response = await axios.delete<FavoriteDeleteResponse>(
-    `${API_BASE_URL}/api/favorites/${favoriteId}`
+  const response = await apiClient.delete<FavoriteDeleteResponse>(
+    `/api/favorites/${favoriteId}`
   )
   return response.data
 }

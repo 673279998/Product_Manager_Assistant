@@ -1,14 +1,12 @@
 /**
  * History service - API calls for history management
  */
-import axios from 'axios'
+import apiClient from '../lib/apiClient'
 import type {
   History,
   HistoryCreate,
   HistoryListResponse,
 } from '../types/history'
-
-const API_BASE_URL = 'http://localhost:8000'
 
 /**
  * Get all history records with optional filters
@@ -18,8 +16,8 @@ export const getAllHistory = async (params?: {
   search?: string
   limit?: number
 }): Promise<HistoryListResponse> => {
-  const response = await axios.get<HistoryListResponse>(
-    `${API_BASE_URL}/api/history`,
+  const response = await apiClient.get<HistoryListResponse>(
+    '/api/history',
     { params }
   )
   return response.data
@@ -31,8 +29,8 @@ export const getAllHistory = async (params?: {
 export const createHistoryRecord = async (
   history: HistoryCreate
 ): Promise<History> => {
-  const response = await axios.post<History>(
-    `${API_BASE_URL}/api/history`,
+  const response = await apiClient.post<History>(
+    '/api/history',
     history
   )
   return response.data
@@ -42,5 +40,5 @@ export const createHistoryRecord = async (
  * Delete a history record
  */
 export const deleteHistoryRecord = async (historyId: string): Promise<void> => {
-  await axios.delete(`${API_BASE_URL}/api/history/${historyId}`)
+  await apiClient.delete(`/api/history/${historyId}`)
 }
