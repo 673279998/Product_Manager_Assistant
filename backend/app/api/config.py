@@ -345,6 +345,78 @@ async def update_search_provider(provider: SearchProviderConfig):
         )
 
 
+@router.post("/search/test", response_model=SuccessResponse)
+async def test_search_provider(provider: SearchProviderConfig):
+    """
+    Test a search provider configuration (SerpAPI or Tavily)
+    
+    This endpoint tests the connection without saving the configuration.
+    """
+    try:
+        config_service = get_config_service()
+        
+        # Test based on provider type
+        if provider.provider_name == "serpapi":
+            # Test SerpAPI
+            try:
+                import serpapi
+                results = serpapi.search({
+                    "q": "test query",
+                    "api_key": provider.api_key,
+                    "num": 1
+                })
+                
+                logger.info(f"Successfully tested SerpAPI provider")
+                
+                return SuccessResponse(
+                    success=True,
+                    message="SerpAPI connection test successful"
+                )
+            except Exception as e:
+                logger.warning(f"SerpAPI test failed: {e}")
+                return SuccessResponse(
+                    success=False,
+                    message="SerpAPI connection test failed",
+                    error=str(e)
+                )
+        
+        elif provider.provider_name == "tavily":
+            # Test Tavily
+            try:
+                from tavily import TavilyClient
+                client = TavilyClient(api_key=provider.api_key)
+                response = client.search(query="test query", max_results=1)
+                
+                logger.info(f"Successfully tested Tavily provider")
+                
+                return SuccessResponse(
+                    success=True,
+                    message="Tavily API connection test successful"
+                )
+            except Exception as e:
+                logger.warning(f"Tavily test failed: {e}")
+                return SuccessResponse(
+                    success=False,
+                    message="Tavily API connection test failed",
+                    error=str(e)
+                )
+        
+        else:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Unsupported search provider: {provider.provider_name}"
+            )
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Error testing search provider: {e}")
+        return SuccessResponse(
+            success=False,
+            message="Search provider test failed",
+            error=str(e)
+        )
+
+
 # ============================================================================
 # MCP Server Configuration Endpoints
 # ============================================================================

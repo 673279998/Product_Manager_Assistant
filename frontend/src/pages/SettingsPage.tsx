@@ -8,13 +8,16 @@ import { ConfirmModal } from '../components/Modal'
 import { ImportPreviewModal } from '../components/ImportPreviewModal'
 import { useToast } from '../components/Toast'
 import { Loading } from '../components/Loading'
-import {
+  import {
   getLLMProviders,
   addLLMProvider,
   updateLLMProvider,
   deleteLLMProvider,
   setDefaultLLMProvider,
   validateLLMProvider,
+  getSearchProviders,
+  updateSearchProvider,
+  testSearchProvider,
   getMCPServers,
   updateMCPServers,
   getMCPTools,
@@ -63,8 +66,16 @@ export const SettingsPage: React.FC = () => {
   const [editingMCPServer, setEditingMCPServer] = useState<{ name: string; config: MCPServerConfig } | null>(null)
   const [deletingMCPServer, setDeletingMCPServer] = useState<string | null>(null)
 
-  // Data Management state
-  const [projects, setProjects] = useState<Project[]>([])
+  // Search Provider state
+  const [searchProviders, setSearchProviders] = useState<{
+    serpapi: { api_key: string; enabled: boolean; has_api_key: boolean }
+    tavily: { api_key: string; enabled: boolean; has_api_key: boolean }
+  }>({
+    serpapi: { api_key: '', enabled: false, has_api_key: false },
+    tavily: { api_key: '', enabled: false, has_api_key: false }
+  })
+  const [loadingSearchTest, setLoadingSearchTest] = useState(false)
+  const [updatingSearchProviders, setUpdatingSearchProviders] = useState(false)
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
   const [exportingProject, setExportingProject] = useState(false)
   const [exportingAll, setExportingAll] = useState(false)
@@ -95,6 +106,32 @@ export const SettingsPage: React.FC = () => {
         ])
         setMcpServers(serversData.servers)
         setMcpTools(toolsData.tools)
+      } else if (activeTab === 'search') {
+        const searchData = await getSearchProviders()
+        
+        // Initialize search providers with current values
+        const providers = {
+          serpapi: { 
+            api_key: '', 
+            enabled: false,
+            has_api_key: false
+          },
+          tavily: { 
+            api_key: '', 
+            enabled: false,
+            has_api_key: false
+          }
+        }
+        
+        // Update with server data
+        for (const provider of searchData.providers) {
+          if (providers[provider.provider_name]) {
+            providers[provider.provider_name].enabled = provider.enabled
+            providers[provider.provider_name].has_api_key = provider.has_api_key
+          }
+        }
+        
+        setSearchProviders(providers)
       } else if (activeTab === 'data') {
         const response = await getAllProjects()
         setProjects(response.projects)
@@ -294,6 +331,72 @@ export const SettingsPage: React.FC = () => {
     } catch (error: any) {
       toast.error(error) // Pass error object directly
     }
+  }
+
+  // ============================================================================
+  // Search Provider handlers
+  // ============================================================================
+  
+  const handleUpdateSearchProvider = async (providerName: string, data: { api_key: string, enabled: boolean }) => {
+    try {
+      setUpdatingSearchProviders(true)
+      
+      await updateSearchProvider({
+        provider_name: providerName as 'serpapi' | 'tavily',
+        api_key: data.api_key,
+        enabled: data.enabled
+      })
+      
+      toast.success(`${providerName} 搜索提供商配置已更新`)
+      await loadData()
+    } catch (error: any) {
+      toast.error(error)
+    } finally {
+      setUpdatingSearchProviders(false)
+    }
+  }
+  
+  const handleTestSearchProvider = async (providerName: string) => {
+    try {
+      setLoadingSearchTest(true)
+      
+      const data = searchProviders[providerName]
+      
+      const result = await testSearchProvider({
+        provider_name: providerName as 'serpapi' | 'tavily',
+        api_key: data.api_key,
+        enabled: data.enabled
+      })
+      
+      if (result.success) {
+        toast.success(result.message)
+      } else {
+        // If there's an error in the response, show that message
+        if (result.error) {
+          toast.error(`${result.message}: ${result.error}`)
+        } else {
+          toast.error(result.message || '连接测试失败')
+        }
+      }
+    } catch (error: any) {
+      toast.error(error)
+    } finally {
+      setLoadingSearchTest(false)
+    }
+  }
+
+  const handleSearchProviderChange = (
+    providerName: 'serpapi' | 'tavily',
+    field: 'api_key' | 'enabled',
+    value: any
+  ) => {
+    setSearchProviders(prev => ({
+      ...prev,
+      [providerName]: {
+        ...prev[providerName],
+        [field]: value
+      }
+    }))
   }
 
   // ============================================================================
@@ -542,6 +645,9 @@ export const SettingsPage: React.FC = () => {
                       type="password"
                       placeholder="输入SerpAPI密钥"
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      value={searchProviders.serpapi.api_key}
+                      onChange={(e) => handleSearchProviderChange('serpapi', 'api_key', e.target.value)}
+                      disabled={searchProviders.serpapi.has_api_key && !searchProviders.serpapi.enabled}
                     />
                   </div>
                   
@@ -550,6 +656,8 @@ export const SettingsPage: React.FC = () => {
                       type="checkbox"
                       id="serpapi-enabled"
                       className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                      checked={searchProviders.serpapi.enabled}
+                      onChange={(e) => handleSearchProviderChange('serpapi', 'enabled', e.target.checked)}
                     />
                     <label htmlFor="serpapi-enabled" className="ml-2 block text-sm text-gray-900">
                       启用SerpAPI
@@ -557,9 +665,38 @@ export const SettingsPage: React.FC = () => {
                   </div>
                   
                   <div className="flex space-x-2">
-                    <Button variant="primary">保存</Button>
-                    <Button variant="secondary">测试连接</Button>
+                    <input
+                      type="password"
+                      placeholder="输入SerpAPI密钥"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      value={searchProviders.serpapi.api_key}
+                      onChange={(e) => handleSearchProviderChange('serpapi', 'api_key', e.target.value)}
+                      disabled={searchProviders.serpapi.has_api_key && !searchProviders.serpapi.enabled}
+                    />
+                    <Button 
+                      variant="primary" 
+                      onClick={() => handleUpdateSearchProvider('serpapi', {
+                        api_key: searchProviders.serpapi.api_key,
+                        enabled: searchProviders.serpapi.enabled
+                      })}
+                      disabled={updatingSearchProviders}
+                    >
+                      {updatingSearchProviders ? '保存中...' : '保存'}
+                    </Button>
+                    <Button 
+                      variant="secondary" 
+                      onClick={() => handleTestSearchProvider('serpapi')}
+                      disabled={loadingSearchTest || !searchProviders.serpapi.api_key}
+                    >
+                      {loadingSearchTest ? '测试中...' : '测试连接'}
+                    </Button>
                   </div>
+                  
+                  {searchProviders.serpapi.has_api_key && !searchProviders.serpapi.enabled && (
+                    <p className="text-sm text-gray-500 mt-1">
+                      SerpAPI已配置但已禁用。要更改API密钥，请先启用SerpAPI。
+                    </p>
+                  )}
                 </div>
               </div>
               
@@ -579,6 +716,9 @@ export const SettingsPage: React.FC = () => {
                       type="password"
                       placeholder="输入Tavily API密钥"
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      value={searchProviders.tavily.api_key}
+                      onChange={(e) => handleSearchProviderChange('tavily', 'api_key', e.target.value)}
+                      disabled={searchProviders.tavily.has_api_key && !searchProviders.tavily.enabled}
                     />
                   </div>
                   
@@ -587,6 +727,8 @@ export const SettingsPage: React.FC = () => {
                       type="checkbox"
                       id="tavily-enabled"
                       className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                      checked={searchProviders.tavily.enabled}
+                      onChange={(e) => handleSearchProviderChange('tavily', 'enabled', e.target.checked)}
                     />
                     <label htmlFor="tavily-enabled" className="ml-2 block text-sm text-gray-900">
                       启用Tavily
@@ -594,9 +736,38 @@ export const SettingsPage: React.FC = () => {
                   </div>
                   
                   <div className="flex space-x-2">
-                    <Button variant="primary">保存</Button>
-                    <Button variant="secondary">测试连接</Button>
+                    <input
+                      type="password"
+                      placeholder="输入Tavily API密钥"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      value={searchProviders.tavily.api_key}
+                      onChange={(e) => handleSearchProviderChange('tavily', 'api_key', e.target.value)}
+                      disabled={searchProviders.tavily.has_api_key && !searchProviders.tavily.enabled}
+                    />
+                    <Button 
+                      variant="primary" 
+                      onClick={() => handleUpdateSearchProvider('tavily', {
+                        api_key: searchProviders.tavily.api_key,
+                        enabled: searchProviders.tavily.enabled
+                      })}
+                      disabled={updatingSearchProviders}
+                    >
+                      {updatingSearchProviders ? '保存中...' : '保存'}
+                    </Button>
+                    <Button 
+                      variant="secondary" 
+                      onClick={() => handleTestSearchProvider('tavily')}
+                      disabled={loadingSearchTest || !searchProviders.tavily.api_key}
+                    >
+                      {loadingSearchTest ? '测试中...' : '测试连接'}
+                    </Button>
                   </div>
+                  
+                  {searchProviders.tavily.has_api_key && !searchProviders.tavily.enabled && (
+                    <p className="text-sm text-gray-500 mt-1">
+                      Tavily已配置但已禁用。要更改API密钥，请先启用Tavily。
+                    </p>
+                  )}
                 </div>
               </div>
               

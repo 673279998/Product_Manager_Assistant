@@ -239,7 +239,18 @@ class SearchService:
             search_tools = await self.mcp_client.list_search_tools_async()
             
             if not search_tools:
-                raise SearchAPIException("No MCP search tools available")
+                # Try connecting to MCP servers first
+                await self.mcp_client.connect_all_servers()
+                # Check again after connecting
+                search_tools = await self.mcp_client.list_search_tools_async()
+                
+                # If still no tools available, suggest installing SearXNG MCP
+                if not search_tools:
+                    raise SearchAPIException(
+                        "No MCP search tools available. "
+                        "Please install and configure the SearXNG MCP server. "
+                        "Run: pip install iflow-mcp_searxng-simple-mcp"
+                    )
             
             # Allow user to specify specific server/tool
             server_name = kwargs.get("server_name")

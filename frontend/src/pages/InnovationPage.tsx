@@ -53,7 +53,13 @@ export const InnovationPage: React.FC = () => {
       } else {
         setError('请先在设置页面配置至少一个 LLM 提供商')
       }
-    } catch (err) {
+    } catch (err: any) {
+      // Check if this is a request cancellation error
+      if (err.code === 'ERR_CANCELED' || err.isCancelled) {
+        console.log('LLM providers request was cancelled')
+        return
+      }
+      
       console.error('Failed to load LLM providers:', err)
       setError('加载 LLM 提供商失败')
     }
@@ -63,7 +69,13 @@ export const InnovationPage: React.FC = () => {
     try {
       const response = await getAllProjects()
       setProjects(response.projects)
-    } catch (err) {
+    } catch (err: any) {
+      // Check if this is a request cancellation error
+      if (err.code === 'ERR_CANCELED' || err.isCancelled) {
+        console.log('Projects request was cancelled')
+        return
+      }
+      
       console.error('Failed to load projects:', err)
     }
   }
@@ -103,6 +115,12 @@ export const InnovationPage: React.FC = () => {
       setSuggestions(response.suggestions)
       toast.success(`成功生成 ${response.suggestions.length} 个创新建议`)
     } catch (err: any) {
+      // Check if this is a request cancellation error
+      if (err.code === 'ERR_CANCELED' || err.isCancelled) {
+        console.log('Innovation generation request was cancelled')
+        return
+      }
+      
       console.error('Innovation generation failed:', err)
       setError(err.response?.data?.detail || '生成创新建议失败，请重试')
       toast.error('生成失败')

@@ -99,4 +99,5 @@ export interface MCPServerTestResponse {
 export interface SuccessResponse {
   success: boolean
   message: string
+  error?: string
 }

@@ -145,15 +145,28 @@ class ConfigService:
         self._config = config_copy
         self._save_config()
     
-    def get_llm_providers(self) -> Dict[str, Any]:
-        """Get all LLM providers with decrypted API keys"""
-        try:
-            config = self.get_config()
-            return config.get("llm_providers", {})
-        except Exception as e:
-            import logging
-            logging.error(f"Error getting LLM providers: {e}")
-            # Return empty dict if there's an error, so the API doesn't crash
+    def get_llm_providers(self) -> Dict[str, Any]:
+        """Get all LLM providers with decrypted API keys"""
+        try:
+            config = self.get_config()
+            providers = config.get("llm_providers", {})
+            
+            # Filter out disabled providers
+            enabled_providers = {
+                name: provider for name, provider in providers.items()
+                if provider.get("enabled", True)
+            }
+            
+            # Log provider count for debugging
+            logger = logging.getLogger(__name__)
+            logger.info(f"Loaded {len(enabled_providers)} enabled LLM providers")
+            
+            return enabled_providers
+        except Exception as e:
+            import logging
+            logger = logging.getLogger(__name__)
+            logger.error(f"Error getting LLM providers: {e}")
+            # Return empty dict if there's an error, so the API doesn't crash
             return {}
     
     def add_llm_provider(

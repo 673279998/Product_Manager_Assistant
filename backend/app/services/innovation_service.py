@@ -73,7 +73,12 @@ class InnovationService:
         logger.info(f"Generating {num_suggestions} innovation suggestions for category: {category}, target: {target_market}")
         
         try:
-            # Step 1: Build innovation generation prompt
+            # Step 1: Validate that the provider is configured
+            if not self.llm.is_provider_available(llm_provider):
+                logger.error(f"LLM provider '{llm_provider}' is not configured or not available")
+                raise InnovationException(f"Provider not configured: {llm_provider}")
+            
+            # Step 2: Build innovation generation prompt
             prompt = self._build_innovation_prompt(
                 category=category,
                 target_market=target_market,
@@ -81,7 +86,7 @@ class InnovationService:
                 num_suggestions=num_suggestions
             )
             
-            # Step 2: Call LLM for innovation generation
+            # Step 3: Call LLM for innovation generation
             logger.info(f"Calling LLM provider: {llm_provider}")
             innovation_text = await self.llm.generate(
                 prompt=prompt,
@@ -90,13 +95,13 @@ class InnovationService:
                 max_tokens=3000
             )
             
-            # Step 3: Parse and structure the innovations
+            # Step 4: Parse and structure the innovations
             innovations = self._parse_innovations(innovation_text, num_suggestions)
             
             if not innovations or len(innovations) < num_suggestions:
                 logger.warning(f"Generated fewer innovations than requested: {len(innovations)} < {num_suggestions}")
             
-            # Step 4: Save to database if session provided
+            # Step 5: Save to database if session provided
             saved_innovations = []
             if db:
                 for innovation_data in innovations:

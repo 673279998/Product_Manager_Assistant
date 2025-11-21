@@ -162,6 +162,12 @@ async def analyze_market_trends(
         raise
     except AnalysisException as e:
         logger.error(f"Analysis error: {e}")
+        # If the error is about search, provide more detailed guidance
+        if "No MCP search tools available" in str(e):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"搜索失败: {str(e)}. 请安装SearXNG MCP服务器: pip install iflow-mcp_searxng-simple-mcp"
+            )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
@@ -251,6 +257,12 @@ async def analyze_competitor(
         raise
     except AnalysisException as e:
         logger.error(f"Analysis error: {e}")
+        # If the error is about search, provide more detailed guidance
+        if "No MCP search tools available" in str(e):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"搜索失败: {str(e)}. 请安装SearXNG MCP服务器: pip install iflow-mcp_searxng-simple-mcp"
+            )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
@@ -340,6 +352,12 @@ async def analyze_consumer_insights(
         raise
     except AnalysisException as e:
         logger.error(f"Analysis error: {e}")
+        # If the error is about search, provide more detailed guidance
+        if "No MCP search tools available" in str(e):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"搜索失败: {str(e)}. 请安装SearXNG MCP服务器: pip install iflow-mcp_searxng-simple-mcp"
+            )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)
@@ -430,6 +448,12 @@ async def analyze_ingredient(
         raise
     except AnalysisException as e:
         logger.error(f"Analysis error: {e}")
+        # If the error is about search, provide more detailed guidance
+        if "No MCP search tools available" in str(e):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"搜索失败: {str(e)}. 请安装SearXNG MCP服务器: pip install iflow-mcp_searxng-simple-mcp"
+            )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(e)

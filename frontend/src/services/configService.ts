@@ -71,6 +71,11 @@ export const updateSearchProvider = async (config: SearchProviderConfig): Promis
   return response.data
 }
 
+export const testSearchProvider = async (config: SearchProviderConfig): Promise<SuccessResponse> => {
+  const response = await apiClient.post<SuccessResponse>('/api/config/search/test', config)
+  return response.data
+}
+
 // ============================================================================
 // MCP Server API
 // ============================================================================
