@@ -176,3 +176,5 @@ export const ComponentDemoPage: React.FC = () => {
     </div>
   )
 }
+
+export default ComponentDemoPage

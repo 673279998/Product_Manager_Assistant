@@ -286,3 +286,5 @@ export const ErrorHandlingDemoPage: React.FC = () => {
     </div>
   )
 }
+
+export default ErrorHandlingDemoPage

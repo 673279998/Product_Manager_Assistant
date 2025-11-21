@@ -352,3 +352,5 @@ export const AnalysisPage: React.FC = () => {
     </div>
   )
 }
+
+export default AnalysisPage

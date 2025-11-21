@@ -734,3 +734,5 @@ export const DocumentsPage: React.FC = () => {
     </div>
   )
 }
+
+export default DocumentsPage

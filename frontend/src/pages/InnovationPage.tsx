@@ -526,3 +526,5 @@ export const InnovationPage: React.FC = () => {
     </div>
   )
 }
+
+export default InnovationPage
