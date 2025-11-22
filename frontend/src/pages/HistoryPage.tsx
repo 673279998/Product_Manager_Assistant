@@ -2,11 +2,13 @@
  * HistoryPage - History and favorites management page
  */
 import React, { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Button } from '../components/Button'
 import { Input } from '../components/Input'
 import { Select } from '../components/Select'
 import { Modal } from '../components/Modal'
 import { Loading } from '../components/Loading'
+import { Pagination } from '../components/Pagination'
 import { useToast } from '../components/Toast'
 import { shouldLogError } from '../utils/errorHandler'
 import type { History } from '../types/history'
@@ -27,6 +29,7 @@ type TabType = 'history' | 'favorites'
 type ModalMode = 'createFolder' | 'deleteFolder' | 'deleteHistory' | 'deleteFavorite' | null
 
 export const HistoryPage: React.FC = () => {
+  const navigate = useNavigate()
   const [activeTab, setActiveTab] = useState<TabType>('history')
   const [loading, setLoading] = useState(true)
   const toast = useToast()
@@ -35,12 +38,18 @@ export const HistoryPage: React.FC = () => {
   const [historyRecords, setHistoryRecords] = useState<History[]>([])
   const [historySearch, setHistorySearch] = useState('')
   const [historyFilter, setHistoryFilter] = useState<string>('')
+  const [historyPage, setHistoryPage] = useState(1)
+  const [historyTotal, setHistoryTotal] = useState(0)
+  const historyPageSize = 10
 
   // Favorites state
   const [favorites, setFavorites] = useState<Favorite[]>([])
   const [folders, setFolders] = useState<FavoriteFolder[]>([])
   const [selectedFolder, setSelectedFolder] = useState<string>('')
   const [favoriteTypeFilter, setFavoriteTypeFilter] = useState<string>('')
+  const [favoritePage, setFavoritePage] = useState(1)
+  const [favoriteTotal, setFavoriteTotal] = useState(0)
+  const favoritePageSize = 10
 
   // Modal state
   const [modalMode, setModalMode] = useState<ModalMode>(null)
@@ -55,17 +64,21 @@ export const HistoryPage: React.FC = () => {
       loadFavorites()
       loadFolders()
     }
-  }, [activeTab])
+  }, [activeTab, historyPage, historyFilter, favoritePage, selectedFolder, favoriteTypeFilter])
 
   const loadHistory = async () => {
     try {
       setLoading(true)
-      const params: any = {}
+      const params: any = {
+        limit: historyPageSize,
+        offset: (historyPage - 1) * historyPageSize
+      }
       if (historyFilter) params.action_type = historyFilter
       if (historySearch) params.search = historySearch
       
       const response = await getAllHistory(params)
       setHistoryRecords(response.history)
+      setHistoryTotal(response.total || response.history.length)
     } catch (error: any) {
       // Don't show error for cancelled requests
       if (shouldLogError(error)) {
@@ -80,12 +93,16 @@ export const HistoryPage: React.FC = () => {
   const loadFavorites = async () => {
     try {
       setLoading(true)
-      const params: any = {}
+      const params: any = {
+        limit: favoritePageSize,
+        offset: (favoritePage - 1) * favoritePageSize
+      }
       if (selectedFolder) params.folder_id = selectedFolder
       if (favoriteTypeFilter) params.item_type = favoriteTypeFilter
       
       const response = await getAllFavorites(params)
       setFavorites(response.favorites)
+      setFavoriteTotal(response.total || response.favorites.length)
     } catch (error: any) {
       // Don't show error for cancelled requests
       if (shouldLogError(error)) {
@@ -112,6 +129,48 @@ export const HistoryPage: React.FC = () => {
 
   const handleHistorySearch = () => {
     loadHistory()
+  }
+
+  const handleViewDetail = (record: History) => {
+    // Navigate to the appropriate page based on action type
+    const actionTypeRoutes: Record<string, string> = {
+      market_trends: '/analysis',
+      competitor: '/analysis',
+      consumer_insights: '/analysis',
+      ingredient: '/analysis',
+      innovation: '/innovation',
+      document: '/documents',
+    }
+
+    const route = actionTypeRoutes[record.action_type]
+    if (route) {
+      // Store the record data in sessionStorage for the target page to retrieve
+      sessionStorage.setItem('viewHistoryRecord', JSON.stringify(record))
+      navigate(route)
+      toast.info('正在加载历史记录详情...')
+    } else {
+      toast.error('未知的记录类型')
+    }
+  }
+
+  const handleViewFavoriteDetail = (favorite: Favorite) => {
+    // Navigate to the appropriate page based on item type
+    const itemTypeRoutes: Record<string, string> = {
+      analysis: '/analysis',
+      innovation: '/innovation',
+      document: '/documents',
+      project: '/projects',
+    }
+
+    const route = itemTypeRoutes[favorite.item_type]
+    if (route) {
+      // Store the favorite data in sessionStorage
+      sessionStorage.setItem('viewFavoriteItem', JSON.stringify(favorite))
+      navigate(route)
+      toast.info('正在加载收藏详情...')
+    } else {
+      toast.error('未知的收藏类型')
+    }
   }
 
   const handleDeleteHistory = async () => {
@@ -297,18 +356,12 @@ export const HistoryPage: React.FC = () => {
                     )}
                   </div>
                   <div className="flex gap-2">
-                    {record.result_id && (
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          // Navigate to the appropriate page based on action type
-                          // For now, just show a message that this feature is coming
-                          toast.info('查看详情功能开发中')
-                        }}
-                      >
-                        查看详情
-                      </Button>
-                    )}
+                    <Button
+                      size="sm"
+                      onClick={() => handleViewDetail(record)}
+                    >
+                      查看详情
+                    </Button>
                     <Button
                       variant="danger"
                       size="sm"
@@ -324,6 +377,19 @@ export const HistoryPage: React.FC = () => {
               </div>
             ))}
           </div>
+        )}
+        
+        {/* Pagination */}
+        {!loading && historyRecords.length > 0 && (
+          <Pagination
+            currentPage={historyPage}
+            totalItems={historyTotal}
+            pageSize={historyPageSize}
+            onPageChange={(page) => {
+              setHistoryPage(page)
+              // Reload will be triggered by useEffect
+            }}
+          />
         )}
       </div>
     </div>
@@ -444,20 +510,41 @@ export const HistoryPage: React.FC = () => {
                       项目ID: {favorite.item_id}
                     </p>
                   </div>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={() => {
-                      setSelectedItem(favorite)
-                      setModalMode('deleteFavorite')
-                    }}
-                  >
-                    删除
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => handleViewFavoriteDetail(favorite)}
+                    >
+                      查看详情
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedItem(favorite)
+                        setModalMode('deleteFavorite')
+                      }}
+                    >
+                      删除
+                    </Button>
+                  </div>
                 </div>
               </div>
             ))}
           </div>
+        )}
+        
+        {/* Pagination */}
+        {!loading && favorites.length > 0 && (
+          <Pagination
+            currentPage={favoritePage}
+            totalItems={favoriteTotal}
+            pageSize={favoritePageSize}
+            onPageChange={(page) => {
+              setFavoritePage(page)
+              // Reload will be triggered by useEffect
+            }}
+          />
         )}
       </div>
     </div>
