@@ -141,11 +141,13 @@ async def analyze_market_trends(
             
             # Record history
             try:
+                import json
                 history_service = HistoryService(db)
                 history_service.create_history_record(HistoryCreate(
                     action_type="market_trends",
                     query=request.query,
-                    result_id=result.get("id")
+                    result_id=result.get("id"),
+                    result_data=json.dumps(result, ensure_ascii=False)
                 ))
             except Exception as e:
                 logger.warning(f"Failed to record history: {e}")
@@ -237,11 +239,13 @@ async def analyze_competitor(
             
             # Record history
             try:
+                import json
                 history_service = HistoryService(db)
                 history_service.create_history_record(HistoryCreate(
                     action_type="competitor",
                     query=request.competitor_name,
-                    result_id=result.get("id")
+                    result_id=result.get("id"),
+                    result_data=json.dumps(result, ensure_ascii=False)
                 ))
             except Exception as e:
                 logger.warning(f"Failed to record history: {e}")
@@ -333,11 +337,13 @@ async def analyze_consumer_insights(
             
             # Record history
             try:
+                import json
                 history_service = HistoryService(db)
                 history_service.create_history_record(HistoryCreate(
                     action_type="consumer_insights",
                     query=request.target_audience,
-                    result_id=result.get("id")
+                    result_id=result.get("id"),
+                    result_data=json.dumps(result, ensure_ascii=False)
                 ))
             except Exception as e:
                 logger.warning(f"Failed to record history: {e}")
@@ -430,11 +436,13 @@ async def analyze_ingredient(
             
             # Record history
             try:
+                import json
                 history_service = HistoryService(db)
                 history_service.create_history_record(HistoryCreate(
                     action_type="ingredient",
                     query=request.ingredient_name,
-                    result_id=result.get("id")
+                    result_id=result.get("id"),
+                    result_data=json.dumps(result, ensure_ascii=False)
                 ))
             except Exception as e:
                 logger.warning(f"Failed to record history: {e}")

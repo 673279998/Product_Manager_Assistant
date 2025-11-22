@@ -31,7 +31,8 @@ class HistoryService:
             history = History(
                 action_type=history_data.action_type,
                 query=history_data.query,
-                result_id=history_data.result_id
+                result_id=history_data.result_id,
+                result_data=history_data.result_data
             )
             
             self.db.add(history)

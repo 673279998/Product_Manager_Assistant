@@ -31,47 +31,88 @@ router = APIRouter(
 )
 
 
-def get_innovation_service(db: Session = Depends(get_db)) -> InnovationService:
-    """
-    Dependency to get InnovationService instance
-    
-    Args:
-        db: Database session
-        
-    Returns:
-        InnovationService instance
-        
-    Raises:
-        HTTPException: If service initialization fails
-    """
-    try:
-        # Get config service through the global instance to ensure consistent configuration
-        config_service = get_config_service()
-        
-        # Load LLM configuration
-        llm_config = config_service.get_llm_providers()
-        
-        if not llm_config:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="未配置LLM提供商，请先在设置中配置"
-            )
-        
-        # Initialize LLM service
-        llm_service = LLMService(llm_config)
-        
-        # Initialize innovation service
-        innovation_service = InnovationService(llm_service)
-        
-        return innovation_service
-        
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Failed to initialize innovation service: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"服务初始化失败: {str(e)}"
+def get_innovation_service(db: Session = Depends(get_db)) -> InnovationService:
+
+    """
+
+    Dependency to get InnovationService instance
+
+    
+
+    Args:
+
+        db: Database session
+
+        
+
+    Returns:
+
+        InnovationService instance
+
+        
+
+    Raises:
+
+        HTTPException: If service initialization fails
+
+    """
+
+    try:
+
+        # Get config service through the global instance to ensure consistent configuration
+
+        config_service = get_config_service()
+
+        
+
+        # Load LLM configuration
+
+        llm_config = config_service.get_llm_providers()
+
+        
+
+        if not llm_config:
+
+            raise HTTPException(
+
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+
+                detail="未配置LLM提供商，请先在设置中配置"
+
+            )
+
+        
+
+        # Initialize LLM service
+
+        llm_service = LLMService(llm_config)
+
+        
+
+        # Initialize innovation service
+
+        innovation_service = InnovationService(llm_service)
+
+        
+
+        return innovation_service
+
+        
+
+    except HTTPException:
+
+        raise
+
+    except Exception as e:
+
+        logger.error(f"Failed to initialize innovation service: {e}")
+
+        raise HTTPException(
+
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+
+            detail=f"服务初始化失败: {str(e)}"
+
         )
 
 
@@ -120,11 +161,13 @@ async def generate_innovations(
         
         # Record history
         try:
+            import json
             history_service = HistoryService(db)
             history_service.create_history_record(HistoryCreate(
                 action_type="innovation",
                 query=f"{request.category} - {request.target_market}",
-                result_id=None  # Innovation generates multiple items, no single result_id
+                result_id=None,  # Innovation generates multiple items, no single result_id
+                result_data=json.dumps(result, ensure_ascii=False)
             ))
         except Exception as e:
             logger.warning(f"Failed to record history: {e}")

@@ -100,7 +100,7 @@ pip install -r requirements.txt
 python -c "from app.models.database import init_db; init_db()"
 
 # 运行数据库迁移
-python migrate_add_indexes.py
+python backend/migrations/run_migrations.py
 ```
 
 #### 3. 前端设置

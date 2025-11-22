@@ -14,6 +14,7 @@ class History(Base):
     action_type = Column(String, nullable=False, index=True)  # Index for filtering by action type
     query = Column(String)
     result_id = Column(String, index=True)  # Index for looking up by result
+    result_data = Column(Text)  # JSON string of the complete analysis result
     created_at = Column(DateTime, default=datetime.utcnow, index=True)  # Index for date sorting
     
     # Composite index for common query patterns

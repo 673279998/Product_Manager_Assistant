@@ -6,6 +6,7 @@ import { Input } from '../Input'
 import { Button } from '../Button'
 import { MCPServerSelector } from './MCPServerSelector'
 import { getMCPServers } from '../../services/configService'
+import { shouldLogError } from '../../utils/errorHandler'
 import type { MarketTrendsRequest } from '../../types/analysis'
 import type { MCPServer } from '../../types/config'
 
@@ -29,15 +30,24 @@ export const MarketTrendsForm: React.FC<MarketTrendsFormProps> = ({
   const [selectedMcpServers, setSelectedMcpServers] = useState<string[]>([])
 
   useEffect(() => {
+    // Only load MCP servers if not cancelled
+    const controller = new AbortController()
     loadMCPServers()
+    
+    return () => {
+      controller.abort()
+    }
   }, [])
 
   const loadMCPServers = async () => {
     try {
       const response = await getMCPServers()
       setMcpServers(response.servers)
-    } catch (err) {
-      console.error('Failed to load MCP servers:', err)
+    } catch (err: any) {
+      // Don't log cancelled requests
+      if (shouldLogError(err)) {
+        console.error('Failed to load MCP servers:', err)
+      }
     }
   }
 

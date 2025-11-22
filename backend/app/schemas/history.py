@@ -11,6 +11,7 @@ class HistoryBase(BaseModel):
     action_type: str = Field(..., description="操作类型（如：market_trends, competitor, consumer_insights, ingredient）")
     query: Optional[str] = Field(None, description="查询内容")
     result_id: Optional[str] = Field(None, description="关联的结果ID（分析、创新建议等）")
+    result_data: Optional[str] = Field(None, description="完整的分析结果（JSON字符串）")
 
 
 class HistoryCreate(HistoryBase):

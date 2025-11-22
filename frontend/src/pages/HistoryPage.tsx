@@ -11,6 +11,7 @@ import { Loading } from '../components/Loading'
 import { Pagination } from '../components/Pagination'
 import { useToast } from '../components/Toast'
 import { shouldLogError } from '../utils/errorHandler'
+import { HistoryDetailView } from '../components/HistoryDetailView'
 import type { History } from '../types/history'
 import type { Favorite, FavoriteFolder } from '../types/favorite'
 import {
@@ -26,7 +27,7 @@ import {
 } from '../services/favoriteService'
 
 type TabType = 'history' | 'favorites'
-type ModalMode = 'createFolder' | 'deleteFolder' | 'deleteHistory' | 'deleteFavorite' | null
+type ModalMode = 'createFolder' | 'deleteFolder' | 'deleteHistory' | 'deleteFavorite' | 'viewDetail' | null
 
 export const HistoryPage: React.FC = () => {
   const navigate = useNavigate()
@@ -132,25 +133,8 @@ export const HistoryPage: React.FC = () => {
   }
 
   const handleViewDetail = (record: History) => {
-    // Navigate to the appropriate page based on action type
-    const actionTypeRoutes: Record<string, string> = {
-      market_trends: '/analysis',
-      competitor: '/analysis',
-      consumer_insights: '/analysis',
-      ingredient: '/analysis',
-      innovation: '/innovation',
-      document: '/documents',
-    }
-
-    const route = actionTypeRoutes[record.action_type]
-    if (route) {
-      // Store the record data in sessionStorage for the target page to retrieve
-      sessionStorage.setItem('viewHistoryRecord', JSON.stringify(record))
-      navigate(route)
-      toast.info('正在加载历史记录详情...')
-    } else {
-      toast.error('未知的记录类型')
-    }
+    setSelectedItem(record)
+    setModalMode('viewDetail')
   }
 
   const handleViewFavoriteDetail = (favorite: Favorite) => {
@@ -713,6 +697,54 @@ export const HistoryPage: React.FC = () => {
               </Button>
               <Button variant="danger" onClick={handleDeleteFavorite}>
                 确认删除
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* View Detail Modal */}
+      {modalMode === 'viewDetail' && selectedItem && (
+        <Modal
+          isOpen={true}
+          onClose={() => {
+            setModalMode(null)
+            setSelectedItem(null)
+          }}
+          title="历史记录详情"
+        >
+          <div className="space-y-4 max-h-[70vh] overflow-y-auto">
+            <div className="bg-gray-50 rounded-lg p-4 space-y-3">
+              <div className="flex items-center gap-3">
+                <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-blue-100 text-blue-800">
+                  {getActionTypeLabel((selectedItem as History).action_type)}
+                </span>
+                <span className="text-sm text-gray-500">
+                  {formatDate((selectedItem as History).created_at)}
+                </span>
+              </div>
+              
+              {(selectedItem as History).query && (
+                <div>
+                  <p className="text-sm font-medium text-gray-600">查询内容：</p>
+                  <p className="text-gray-900">{(selectedItem as History).query}</p>
+                </div>
+              )}
+            </div>
+            
+            <div className="border-t pt-4">
+              <HistoryDetailView history={selectedItem as History} />
+            </div>
+            
+            <div className="flex justify-end gap-3 pt-4 border-t">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setModalMode(null)
+                  setSelectedItem(null)
+                }}
+              >
+                关闭
               </Button>
             </div>
           </div>
