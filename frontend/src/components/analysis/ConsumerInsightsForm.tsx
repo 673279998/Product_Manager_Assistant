@@ -21,6 +21,7 @@ export const ConsumerInsightsForm: React.FC<ConsumerInsightsFormProps> = ({
 }) => {
   const [targetAudience, setTargetAudience] = useState('')
   const [selectedProvider, setSelectedProvider] = useState(llmProviders[0]?.name || '')
+  const [searchProvider, setSearchProvider] = useState('auto')
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -30,7 +31,7 @@ export const ConsumerInsightsForm: React.FC<ConsumerInsightsFormProps> = ({
       target_audience: targetAudience.trim(),
       llm_provider: selectedProvider,
       project_id: projectId,
-      search_provider: 'auto',
+      search_provider: searchProvider,
       num_results: 10
     })
   }
@@ -73,6 +74,27 @@ export const ConsumerInsightsForm: React.FC<ConsumerInsightsFormProps> = ({
             </option>
           ))}
         </select>
+      </div>
+
+      <div>
+        <label htmlFor="search-provider" className="block text-sm font-medium text-gray-700 mb-1">
+          搜索提供商
+        </label>
+        <select
+          id="search-provider"
+          value={searchProvider}
+          onChange={(e) => setSearchProvider(e.target.value)}
+          disabled={isLoading}
+          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="auto">自动选择</option>
+          <option value="mcp">MCP 搜索工具</option>
+          <option value="tavily">Tavily API</option>
+          <option value="serpapi">SerpAPI</option>
+        </select>
+        <p className="mt-1 text-sm text-gray-500">
+          选择用于搜索的工具。自动选择会优先使用MCP工具
+        </p>
       </div>
 
       <Button type="submit" disabled={isLoading || !targetAudience.trim() || !selectedProvider}>
