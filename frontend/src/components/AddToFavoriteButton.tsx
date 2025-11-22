@@ -1,10 +1,10 @@
 /**
  * Add to Favorite Button Component
  */
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Button } from './Button'
 import { useToast } from './Toast'
-import { createFavorite } from '../services/favoriteService'
+import { createFavorite, deleteFavorite, getAllFavorites } from '../services/favoriteService'
 import type { FavoriteCreate } from '../types/favorite'
 
 interface AddToFavoriteButtonProps {
@@ -22,36 +22,77 @@ export const AddToFavoriteButton: React.FC<AddToFavoriteButtonProps> = ({
   itemData,
   className
 }) => {
-  const [isSaving, setIsSaving] = useState(false)
+  const [isFavorited, setIsFavorited] = useState(false)
+  const [favoriteId, setFavoriteId] = useState<string | null>(null)
+  const [isLoading, setIsLoading] = useState(false)
   const toast = useToast()
 
-  const handleAddToFavorite = async () => {
-    setIsSaving(true)
+  // Check if already favorited on mount
+  useEffect(() => {
+    checkIfFavorited()
+  }, [itemId, itemType])
+
+  const checkIfFavorited = async () => {
     try {
-      const favorite: FavoriteCreate = {
-        item_type: itemType,
-        item_id: itemId,
-        title: title,
-        item_data: JSON.stringify(itemData, null, 2)
+      const response = await getAllFavorites({ item_type: itemType })
+      const existing = response.favorites.find(
+        f => f.item_id === itemId && f.item_type === itemType
+      )
+      if (existing) {
+        setIsFavorited(true)
+        setFavoriteId(existing.id)
       }
-      
-      await createFavorite(favorite)
-      toast.success('已添加到收藏')
+    } catch (error) {
+      // Silently fail
+      console.error('Failed to check favorite status:', error)
+    }
+  }
+
+  const handleToggleFavorite = async () => {
+    setIsLoading(true)
+    try {
+      if (isFavorited && favoriteId) {
+        // Remove from favorites
+        await deleteFavorite(favoriteId)
+        setIsFavorited(false)
+        setFavoriteId(null)
+        toast.success('已取消收藏')
+      } else {
+        // Add to favorites
+        const favorite: FavoriteCreate = {
+          item_type: itemType,
+          item_id: itemId,
+          title: title,
+          item_data: JSON.stringify(itemData)
+        }
+        
+        const newFavorite = await createFavorite(favorite)
+        setIsFavorited(true)
+        setFavoriteId(newFavorite.id)
+        toast.success('已添加到收藏')
+      }
     } catch (error: any) {
-      console.error('Failed to add to favorite:', error)
-      toast.error('添加收藏失败')
+      console.error('Failed to toggle favorite:', error)
+      toast.error(isFavorited ? '取消收藏失败' : '添加收藏失败')
     } finally {
-      setIsSaving(false)
+      setIsLoading(false)
     }
   }
 
   return (
     <Button
-      onClick={handleAddToFavorite}
-      disabled={isSaving}
+      onClick={handleToggleFavorite}
+      disabled={isLoading}
       className={className}
+      variant={isFavorited ? 'primary' : 'secondary'}
     >
-      {isSaving ? '保存中...' : '⭐ 添加到收藏'}
+      {isLoading ? (
+        '处理中...'
+      ) : isFavorited ? (
+        <>⭐ 已收藏</>
+      ) : (
+        <>☆ 添加到收藏</>
+      )}
     </Button>
   )
 }

@@ -4,6 +4,7 @@
 import React, { useState, useEffect } from 'react'
 import { Loading } from '../components/Loading'
 import { useToast } from '../components/Toast'
+import { AddToFavoriteButton } from '../components/AddToFavoriteButton'
 import { getAllProjects } from '../services/projectService'
 import { getLLMProviders } from '../services/configService'
 import { generateInnovations, rateInnovation } from '../services/innovationService'
@@ -404,13 +405,21 @@ export const InnovationPage: React.FC = () => {
                         </div>
                       )}
                     </div>
-                    <button
-                      onClick={() => handleOpenRatingModal(suggestion)}
-                      className="ml-4 px-4 py-2 text-sm font-medium text-blue-600 hover:text-blue-700 border border-blue-600 rounded-md hover:bg-blue-50 transition-colors"
-                      disabled={!suggestion.id}
-                    >
-                      {suggestion.rating ? '修改评分' : '评分'}
-                    </button>
+                    <div className="flex gap-2">
+                      <AddToFavoriteButton
+                        itemType="innovation"
+                        itemId={suggestion.id || `temp-${index}`}
+                        title={suggestion.title}
+                        itemData={suggestion}
+                      />
+                      <button
+                        onClick={() => handleOpenRatingModal(suggestion)}
+                        className="px-4 py-2 text-sm font-medium text-blue-600 hover:text-blue-700 border border-blue-600 rounded-md hover:bg-blue-50 transition-colors"
+                        disabled={!suggestion.id}
+                      >
+                        {suggestion.rating ? '修改评分' : '评分'}
+                      </button>
+                    </div>
                   </div>
 
                   {/* Description */}

@@ -13,6 +13,7 @@ import { useToast } from '../components/Toast'
 import { shouldLogError } from '../utils/errorHandler'
 import { HistoryDetailView } from '../components/HistoryDetailView'
 import { FavoriteDetailView } from '../components/FavoriteDetailView'
+import { AddToFavoriteButton } from '../components/AddToFavoriteButton'
 import type { History } from '../types/history'
 import type { Favorite, FavoriteFolder } from '../types/favorite'
 import {
@@ -327,6 +328,15 @@ export const HistoryPage: React.FC = () => {
                     )}
                   </div>
                   <div className="flex gap-2">
+                    {record.result_data && (
+                      <AddToFavoriteButton
+                        itemType={record.action_type}
+                        itemId={record.result_id || record.id}
+                        title={record.query || `${getActionTypeLabel(record.action_type)} - ${formatDate(record.created_at)}`}
+                        itemData={JSON.parse(record.result_data)}
+                        className="text-xs"
+                      />
+                    )}
                     <Button
                       size="sm"
                       onClick={() => handleViewDetail(record)}

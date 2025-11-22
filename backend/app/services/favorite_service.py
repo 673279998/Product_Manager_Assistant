@@ -129,7 +129,8 @@ class FavoriteService:
                 item_type=favorite_data.item_type,
                 item_id=favorite_data.item_id,
                 title=favorite_data.title,
-                folder_id=favorite_data.folder_id
+                folder_id=favorite_data.folder_id,
+                item_data=favorite_data.item_data
             )
             
             self.db.add(favorite)
