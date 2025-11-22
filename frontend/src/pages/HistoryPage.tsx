@@ -8,6 +8,7 @@ import { Select } from '../components/Select'
 import { Modal } from '../components/Modal'
 import { Loading } from '../components/Loading'
 import { useToast } from '../components/Toast'
+import { shouldLogError } from '../utils/errorHandler'
 import type { History } from '../types/history'
 import type { Favorite, FavoriteFolder } from '../types/favorite'
 import {
@@ -65,9 +66,12 @@ export const HistoryPage: React.FC = () => {
       
       const response = await getAllHistory(params)
       setHistoryRecords(response.history)
-    } catch (error) {
-      toast.error('加载历史记录失败')
-      console.error('Failed to load history:', error)
+    } catch (error: any) {
+      // Don't show error for cancelled requests
+      if (shouldLogError(error)) {
+        toast.error('加载历史记录失败')
+        console.error('Failed to load history:', error)
+      }
     } finally {
       setLoading(false)
     }
@@ -82,9 +86,12 @@ export const HistoryPage: React.FC = () => {
       
       const response = await getAllFavorites(params)
       setFavorites(response.favorites)
-    } catch (error) {
-      toast.error('加载收藏失败')
-      console.error('Failed to load favorites:', error)
+    } catch (error: any) {
+      // Don't show error for cancelled requests
+      if (shouldLogError(error)) {
+        toast.error('加载收藏失败')
+        console.error('Failed to load favorites:', error)
+      }
     } finally {
       setLoading(false)
     }
@@ -94,9 +101,12 @@ export const HistoryPage: React.FC = () => {
     try {
       const response = await getAllFavoriteFolders()
       setFolders(response.folders)
-    } catch (error) {
-      toast.error('加载收藏夹失败')
-      console.error('Failed to load folders:', error)
+    } catch (error: any) {
+      // Don't show error for cancelled requests
+      if (shouldLogError(error)) {
+        toast.error('加载收藏夹失败')
+        console.error('Failed to load folders:', error)
+      }
     }
   }
 
@@ -286,16 +296,30 @@ export const HistoryPage: React.FC = () => {
                       </p>
                     )}
                   </div>
-                  <Button
-                    variant="danger"
-                    size="sm"
-                    onClick={() => {
-                      setSelectedItem(record)
-                      setModalMode('deleteHistory')
-                    }}
-                  >
-                    删除
-                  </Button>
+                  <div className="flex gap-2">
+                    {record.result_id && (
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          // Navigate to the appropriate page based on action type
+                          // For now, just show a message that this feature is coming
+                          toast.info('查看详情功能开发中')
+                        }}
+                      >
+                        查看详情
+                      </Button>
+                    )}
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedItem(record)
+                        setModalMode('deleteHistory')
+                      }}
+                    >
+                      删除
+                    </Button>
+                  </div>
                 </div>
               </div>
             ))}
