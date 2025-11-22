@@ -169,11 +169,15 @@ class MCPClient:
             MCPException: If connection fails
         """
         try:
-            # Create server parameters
+            # Create server parameters with proper environment
+            env = config.get("env", {}).copy()
+            # Ensure UTF-8 encoding for subprocess output
+            env["PYTHONIOENCODING"] = "utf-8"
+            
             server_params = StdioServerParameters(
                 command=config["command"],
                 args=config.get("args", []),
-                env=config.get("env", {})
+                env=env
             )
             
             logger.info(
@@ -181,34 +185,41 @@ class MCPClient:
                 f"{config['command']} {' '.join(config.get('args', []))}"
             )
             
-            # Connect with timeout
             # Check if stdio_client is available
             if stdio_client is None:
                 raise MCPException("stdio_client not available. Please check MCP package installation.")
             
-            # Get the context manager
-            stdio_transport = stdio_client(server_params)
+            # Use stdio_client as async context manager properly
+            # Store the context manager to keep it alive
+            stdio_context = stdio_client(server_params)
             
-            # Initialize the context manager if it's an async context manager
-            if hasattr(stdio_transport, '__aenter__'):
+            try:
+                # Enter the context manager
+                read_stream, write_stream = await stdio_context.__aenter__()
+                
+                # Create session
+                session = ClientSession(read_stream, write_stream)
+                
+                # Store context manager reference in session for cleanup
+                session._stdio_context = stdio_context
+                
+                # Initialize session with timeout
+                await asyncio.wait_for(
+                    session.initialize(),
+                    timeout=self._connection_timeout
+                )
+                
+                logger.info(f"MCP server '{server_name}' initialized successfully")
+                
+                return session
+                
+            except Exception as e:
+                # Clean up context manager on error
                 try:
-                    stdio_transport = await stdio_transport.__aenter__()
-                except Exception as e:
-                    logger.error(f"Failed to initialize stdio transport: {e}")
-                    raise MCPException(f"Failed to initialize stdio transport: {str(e)}")
-            
-            read_stream, write_stream = stdio_transport
-            session = ClientSession(read_stream, write_stream)
-            
-            # Initialize session with timeout
-            await asyncio.wait_for(
-                session.initialize(),
-                timeout=self._connection_timeout
-            )
-            
-            logger.info(f"MCP server '{server_name}' initialized successfully")
-            
-            return session
+                    await stdio_context.__aexit__(type(e), e, e.__traceback__)
+                except Exception as cleanup_error:
+                    logger.warning(f"Error during cleanup: {cleanup_error}")
+                raise
             
         except asyncio.TimeoutError:
             raise
@@ -227,9 +238,15 @@ class MCPClient:
         if server_name in self.sessions:
             try:
                 session = self.sessions[server_name]
-                # Close the session
-                # Note: MCP ClientSession doesn't have explicit close method
-                # The connection will be closed when the session is garbage collected
+                
+                # Clean up stdio context if it exists
+                if hasattr(session, '_stdio_context'):
+                    try:
+                        await session._stdio_context.__aexit__(None, None, None)
+                    except Exception as ctx_error:
+                        logger.warning(f"Error closing stdio context: {ctx_error}")
+                
+                # Remove session
                 del self.sessions[server_name]
                 self.server_status[server_name] = "disconnected"
                 logger.info(f"Disconnected from MCP server '{server_name}'")
@@ -334,13 +351,32 @@ class MCPClient:
         """
         all_tools = {}
         
-        for server_name in self.servers_config.keys():
+        # Process servers concurrently with individual timeouts
+        async def get_server_tools(server_name: str):
             try:
-                tools = await self.list_tools(server_name)
-                all_tools[server_name] = tools
+                tools = await asyncio.wait_for(
+                    self.list_tools(server_name),
+                    timeout=30  # 30 seconds per server
+                )
+                return server_name, tools
+            except asyncio.TimeoutError:
+                logger.warning(f"Timeout listing tools from '{server_name}'")
+                return server_name, []
             except Exception as e:
                 logger.error(f"Failed to list tools from '{server_name}': {e}")
-                all_tools[server_name] = []
+                return server_name, []
+        
+        # Gather results from all servers
+        tasks = [get_server_tools(name) for name in self.servers_config.keys()]
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        
+        # Process results
+        for result in results:
+            if isinstance(result, Exception):
+                logger.error(f"Exception in list_all_tools: {result}")
+                continue
+            server_name, tools = result
+            all_tools[server_name] = tools
         
         return all_tools
     

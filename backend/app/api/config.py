@@ -4,6 +4,7 @@ Configuration management API endpoints
 from fastapi import APIRouter, HTTPException, status
 from typing import Dict, Any
 import logging
+import asyncio
 
 from ..schemas import (
     LLMProviderConfig,
@@ -567,9 +568,15 @@ async def list_mcp_tools():
             logger.warning("MCP client not available")
             return MCPToolsListResponse(tools=[])
         
-        # List all tools from all servers
+        # List all tools from all servers with timeout
         try:
-            all_tools_dict = await mcp_client.list_all_tools()
+            all_tools_dict = await asyncio.wait_for(
+                mcp_client.list_all_tools(),
+                timeout=60  # 60 seconds total timeout for all servers
+            )
+        except asyncio.TimeoutError:
+            logger.warning("Timeout while listing MCP tools")
+            return MCPToolsListResponse(tools=[])
         except Exception as e:
             # If MCP servers are not reachable, return empty list
             logger.warning(f"Could not connect to MCP servers: {e}")
@@ -623,9 +630,12 @@ async def test_mcp_server(request: MCPServerTestRequest):
                 error="MCP package not installed. Install with: pip install mcp"
             )
         
-        # Try to connect and list tools
+        # Try to connect and list tools with timeout
         try:
-            tools = await mcp_client.list_tools(request.server_name)
+            tools = await asyncio.wait_for(
+                mcp_client.list_tools(request.server_name),
+                timeout=45  # 45 seconds timeout for single server test
+            )
             
             logger.info(f"Successfully tested MCP server: {request.server_name}")
             
@@ -633,6 +643,13 @@ async def test_mcp_server(request: MCPServerTestRequest):
                 success=True,
                 message=f"Successfully connected to MCP server '{request.server_name}'",
                 tools_count=len(tools)
+            )
+        except asyncio.TimeoutError:
+            logger.warning(f"MCP server test timeout for {request.server_name}")
+            return MCPServerTestResponse(
+                success=False,
+                message=f"Connection timeout for MCP server '{request.server_name}'",
+                error="Connection timeout after 45 seconds"
             )
         except Exception as e:
             logger.warning(f"MCP server test failed for {request.server_name}: {e}")
