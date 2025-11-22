@@ -423,34 +423,40 @@ export const InnovationPage: React.FC = () => {
                   </div>
 
                   {/* Features */}
-                  <div className="mb-4">
-                    <h4 className="text-sm font-semibold text-gray-900 mb-2">产品特点</h4>
-                    <ul className="list-disc list-inside space-y-1">
-                      {suggestion.features.map((feature, idx) => (
-                        <li key={idx} className="text-gray-700">{feature}</li>
-                      ))}
-                    </ul>
-                  </div>
+                  {suggestion.features && suggestion.features.length > 0 && (
+                    <div className="mb-4">
+                      <h4 className="text-sm font-semibold text-gray-900 mb-2">产品特点</h4>
+                      <ul className="list-disc list-inside space-y-1">
+                        {suggestion.features.map((feature, idx) => (
+                          <li key={idx} className="text-gray-700">{feature}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
 
                   {/* Selling Points */}
-                  <div className="mb-4">
-                    <h4 className="text-sm font-semibold text-gray-900 mb-2">核心卖点</h4>
-                    <ul className="list-disc list-inside space-y-1">
-                      {suggestion.selling_points.map((point, idx) => (
-                        <li key={idx} className="text-gray-700">{point}</li>
-                      ))}
-                    </ul>
-                  </div>
+                  {suggestion.selling_points && suggestion.selling_points.length > 0 && (
+                    <div className="mb-4">
+                      <h4 className="text-sm font-semibold text-gray-900 mb-2">核心卖点</h4>
+                      <ul className="list-disc list-inside space-y-1">
+                        {suggestion.selling_points.map((point, idx) => (
+                          <li key={idx} className="text-gray-700">{point}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
 
                   {/* Challenges */}
-                  <div className="mb-4">
-                    <h4 className="text-sm font-semibold text-gray-900 mb-2">潜在挑战</h4>
-                    <ul className="list-disc list-inside space-y-1">
-                      {suggestion.challenges.map((challenge, idx) => (
-                        <li key={idx} className="text-gray-700">{challenge}</li>
-                      ))}
-                    </ul>
-                  </div>
+                  {suggestion.challenges && suggestion.challenges.length > 0 && (
+                    <div className="mb-4">
+                      <h4 className="text-sm font-semibold text-gray-900 mb-2">潜在挑战</h4>
+                      <ul className="list-disc list-inside space-y-1">
+                        {suggestion.challenges.map((challenge, idx) => (
+                          <li key={idx} className="text-gray-700">{challenge}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
 
                   {/* Notes */}
                   {suggestion.notes && (

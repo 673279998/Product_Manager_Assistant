@@ -262,21 +262,30 @@ class InnovationService:
                 "features": ["待完善"],
                 "target_audience": "待定义",
                 "selling_points": ["待分析"],
-                "challenges": ["待评估"],
-                "raw_text": innovation_text
+                "challenges": ["待评估"]
             }]
             
         except json.JSONDecodeError as e:
             logger.error(f"JSON decode error: {e}")
-            # Return a fallback innovation
+            # Return a fallback innovation with all required fields
             return [{
                 "title": "创新建议生成失败",
-                "description": "无法解析AI生成的内容，请重试",
-                "features": [],
-                "target_audience": "",
-                "selling_points": [],
-                "challenges": [],
-                "raw_text": innovation_text
+                "description": "无法解析AI生成的内容，请重试。原始内容：" + (innovation_text[:200] if innovation_text else "无内容"),
+                "features": ["解析失败"],
+                "target_audience": "未知",
+                "selling_points": ["需要重新生成"],
+                "challenges": ["内容解析错误"]
+            }]
+        except Exception as e:
+            logger.error(f"Unexpected error parsing innovations: {e}")
+            # Return a safe fallback
+            return [{
+                "title": "系统错误",
+                "description": f"处理创新建议时出错: {str(e)}",
+                "features": ["系统错误"],
+                "target_audience": "未知",
+                "selling_points": ["请重试"],
+                "challenges": ["系统异常"]
             }]
     
     def _save_innovation(
