@@ -216,14 +216,17 @@ class SearchService:
         
         This method:
         1. Lists available MCP search tools
-        2. Selects the best tool based on availability
+        2. Selects the best tool based on availability and user preference
         3. Calls the tool with appropriate parameters
         4. Parses results into unified format
         
         Args:
             query: Search query
             num_results: Maximum number of results
-            **kwargs: Additional parameters (e.g., server_name, tool_name)
+            **kwargs: Additional parameters:
+                - server_name: Specific server to use
+                - tool_name: Specific tool to use
+                - mcp_servers: List of server names to filter (only use tools from these servers)
             
         Returns:
             List of SearchResult objects
@@ -251,6 +254,19 @@ class SearchService:
                         "Please install and configure the SearXNG MCP server. "
                         "Run: pip install iflow-mcp_searxng-simple-mcp"
                     )
+            
+            # Filter by specified MCP servers if provided
+            mcp_servers = kwargs.get("mcp_servers")
+            if mcp_servers:
+                search_tools = [
+                    tool for tool in search_tools
+                    if tool["server"] in mcp_servers
+                ]
+                if not search_tools:
+                    raise SearchAPIException(
+                        f"No search tools available from specified MCP servers: {', '.join(mcp_servers)}"
+                    )
+                logger.info(f"Filtered to {len(search_tools)} tool(s) from servers: {', '.join(mcp_servers)}")
             
             # Allow user to specify specific server/tool
             server_name = kwargs.get("server_name")

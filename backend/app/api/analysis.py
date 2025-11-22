@@ -131,7 +131,8 @@ async def analyze_market_trends(
                     project_id=request.project_id,
                     db=db,
                     search_provider=request.search_provider,
-                    num_results=request.num_results
+                    num_results=request.num_results,
+                    mcp_servers=request.mcp_servers
                 ),
                 timeout=ANALYSIS_TIMEOUT
             )
@@ -226,7 +227,8 @@ async def analyze_competitor(
                     project_id=request.project_id,
                     db=db,
                     search_provider=request.search_provider,
-                    num_results=request.num_results
+                    num_results=request.num_results,
+                    mcp_servers=request.mcp_servers
                 ),
                 timeout=ANALYSIS_TIMEOUT
             )
@@ -321,7 +323,8 @@ async def analyze_consumer_insights(
                     project_id=request.project_id,
                     db=db,
                     search_provider=request.search_provider,
-                    num_results=request.num_results
+                    num_results=request.num_results,
+                    mcp_servers=request.mcp_servers
                 ),
                 timeout=ANALYSIS_TIMEOUT
             )
@@ -417,7 +420,8 @@ async def analyze_ingredient(
                     project_id=request.project_id,
                     db=db,
                     search_provider=request.search_provider,
-                    num_results=request.num_results
+                    num_results=request.num_results,
+                    mcp_servers=request.mcp_servers
                 ),
                 timeout=ANALYSIS_TIMEOUT
             )

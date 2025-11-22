@@ -1,10 +1,13 @@
 /**
  * Market Trends Analysis Form Component
  */
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Input } from '../Input'
 import { Button } from '../Button'
+import { MCPServerSelector } from './MCPServerSelector'
+import { getMCPServers } from '../../services/configService'
 import type { MarketTrendsRequest } from '../../types/analysis'
+import type { MCPServer } from '../../types/config'
 
 interface MarketTrendsFormProps {
   onSubmit: (request: MarketTrendsRequest) => void
@@ -22,6 +25,21 @@ export const MarketTrendsForm: React.FC<MarketTrendsFormProps> = ({
   const [query, setQuery] = useState('')
   const [selectedProvider, setSelectedProvider] = useState(llmProviders[0]?.name || '')
   const [searchProvider, setSearchProvider] = useState('auto')
+  const [mcpServers, setMcpServers] = useState<MCPServer[]>([])
+  const [selectedMcpServers, setSelectedMcpServers] = useState<string[]>([])
+
+  useEffect(() => {
+    loadMCPServers()
+  }, [])
+
+  const loadMCPServers = async () => {
+    try {
+      const response = await getMCPServers()
+      setMcpServers(response.servers)
+    } catch (err) {
+      console.error('Failed to load MCP servers:', err)
+    }
+  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -32,7 +50,8 @@ export const MarketTrendsForm: React.FC<MarketTrendsFormProps> = ({
       llm_provider: selectedProvider,
       project_id: projectId,
       search_provider: searchProvider,
-      num_results: 10
+      num_results: 10,
+      mcp_servers: selectedMcpServers.length > 0 ? selectedMcpServers : undefined
     })
   }
 
@@ -96,6 +115,14 @@ export const MarketTrendsForm: React.FC<MarketTrendsFormProps> = ({
           选择用于搜索的工具。自动选择会优先使用MCP工具
         </p>
       </div>
+
+      <MCPServerSelector
+        servers={mcpServers}
+        selectedServers={selectedMcpServers}
+        onChange={setSelectedMcpServers}
+        disabled={isLoading}
+        searchProvider={searchProvider}
+      />
 
       <Button type="submit" disabled={isLoading || !query.trim() || !selectedProvider}>
         {isLoading ? '分析中...' : '开始分析'}

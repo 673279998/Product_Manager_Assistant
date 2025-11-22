@@ -180,6 +180,7 @@ export interface MarketTrendsRequest {
   project_id?: string
   search_provider?: string
   num_results?: number
+  mcp_servers?: string[]
 }
 
 export interface CompetitorAnalysisRequest {
@@ -188,6 +189,7 @@ export interface CompetitorAnalysisRequest {
   project_id?: string
   search_provider?: string
   num_results?: number
+  mcp_servers?: string[]
 }
 
 export interface ConsumerInsightsRequest {
@@ -196,6 +198,7 @@ export interface ConsumerInsightsRequest {
   project_id?: string
   search_provider?: string
   num_results?: number
+  mcp_servers?: string[]
 }
 
 export interface IngredientAnalysisRequest {
@@ -204,4 +207,5 @@ export interface IngredientAnalysisRequest {
   project_id?: string
   search_provider?: string
   num_results?: number
+  mcp_servers?: string[]
 }

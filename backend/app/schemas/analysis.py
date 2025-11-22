@@ -13,6 +13,7 @@ class AnalysisRequest(BaseModel):
     project_id: Optional[str] = Field(None, description="Optional project ID to associate with")
     search_provider: str = Field("auto", description="Search provider to use")
     num_results: int = Field(10, ge=1, le=50, description="Number of search results")
+    mcp_servers: Optional[List[str]] = Field(None, description="List of MCP server names to use (only when search_provider is 'mcp')")
 
 
 class MarketTrendsRequest(AnalysisRequest):
@@ -27,6 +28,7 @@ class CompetitorAnalysisRequest(BaseModel):
     project_id: Optional[str] = Field(None, description="Optional project ID")
     search_provider: str = Field("auto", description="Search provider to use")
     num_results: int = Field(10, ge=1, le=50, description="Number of search results")
+    mcp_servers: Optional[List[str]] = Field(None, description="List of MCP server names to use (only when search_provider is 'mcp')")
 
 
 class ConsumerInsightsRequest(BaseModel):
@@ -36,6 +38,7 @@ class ConsumerInsightsRequest(BaseModel):
     project_id: Optional[str] = Field(None, description="Optional project ID")
     search_provider: str = Field("auto", description="Search provider to use")
     num_results: int = Field(10, ge=1, le=50, description="Number of search results")
+    mcp_servers: Optional[List[str]] = Field(None, description="List of MCP server names to use (only when search_provider is 'mcp')")
 
 
 class IngredientAnalysisRequest(BaseModel):
@@ -45,6 +48,7 @@ class IngredientAnalysisRequest(BaseModel):
     project_id: Optional[str] = Field(None, description="Optional project ID")
     search_provider: str = Field("auto", description="Search provider to use")
     num_results: int = Field(10, ge=1, le=50, description="Number of search results")
+    mcp_servers: Optional[List[str]] = Field(None, description="List of MCP server names to use (only when search_provider is 'mcp')")
 
 
 class SearchResultSchema(BaseModel):

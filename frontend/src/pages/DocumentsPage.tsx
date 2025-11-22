@@ -77,10 +77,13 @@ export const DocumentsPage: React.FC = () => {
   const loadLLMProviders = async () => {
     try {
       const response = await getLLMProviders()
-      const providersList = Object.entries(response.providers).map(([name, config]) => ({
-        name,
-        model: config.model
-      }))
+      // Filter only enabled providers with API keys
+      const providersList = response.providers
+        .filter(p => p.enabled && p.has_api_key)
+        .map(p => ({
+          name: p.provider_name,
+          model: p.model
+        }))
       setLlmProviders(providersList)
 
       if (providersList.length > 0) {

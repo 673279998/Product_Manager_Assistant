@@ -56,7 +56,8 @@ class AnalysisService:
         project_id: Optional[str] = None,
         db: Optional[Session] = None,
         search_provider: str = "auto",
-        num_results: int = 10
+        num_results: int = 10,
+        mcp_servers: Optional[List[str]] = None
     ) -> Dict[str, Any]:
         """
         Analyze market trends based on search results and LLM analysis
@@ -68,6 +69,7 @@ class AnalysisService:
             db: Optional database session for saving results
             search_provider: Search provider to use
             num_results: Number of search results to retrieve
+            mcp_servers: Optional list of MCP server names to use (only when search_provider is 'mcp')
             
         Returns:
             Dictionary containing:
@@ -86,10 +88,16 @@ class AnalysisService:
         try:
             # Step 1: Search for relevant information
             logger.info(f"Searching with provider: {search_provider}")
+            search_kwargs = {}
+            if mcp_servers and search_provider == "mcp":
+                search_kwargs["mcp_servers"] = mcp_servers
+                logger.info(f"Using specified MCP servers: {', '.join(mcp_servers)}")
+            
             search_results = await self.search.search(
                 query=query,
                 provider=search_provider,
-                num_results=num_results
+                num_results=num_results,
+                **search_kwargs
             )
             
             if not search_results:
@@ -274,7 +282,8 @@ class AnalysisService:
         project_id: Optional[str] = None,
         db: Optional[Session] = None,
         search_provider: str = "auto",
-        num_results: int = 10
+        num_results: int = 10,
+        mcp_servers: Optional[List[str]] = None
     ) -> Dict[str, Any]:
         """
         Analyze competitor products and strategies
@@ -286,6 +295,7 @@ class AnalysisService:
             db: Optional database session for saving results
             search_provider: Search provider to use
             num_results: Number of search results to retrieve
+            mcp_servers: Optional list of MCP server names to use
             
         Returns:
             Dictionary containing:
@@ -306,10 +316,15 @@ class AnalysisService:
             search_query = f"{competitor_name} 产品 特点 定价 市场定位"
             logger.info(f"Searching with query: {search_query}")
             
+            search_kwargs = {}
+            if mcp_servers and search_provider == "mcp":
+                search_kwargs["mcp_servers"] = mcp_servers
+            
             search_results = await self.search.search(
                 query=search_query,
                 provider=search_provider,
-                num_results=num_results
+                num_results=num_results,
+                **search_kwargs
             )
             
             if not search_results:
@@ -517,7 +532,8 @@ class AnalysisService:
         project_id: Optional[str] = None,
         db: Optional[Session] = None,
         search_provider: str = "auto",
-        num_results: int = 10
+        num_results: int = 10,
+        mcp_servers: Optional[List[str]] = None
     ) -> Dict[str, Any]:
         """
         Analyze consumer insights for target audience
@@ -529,6 +545,7 @@ class AnalysisService:
             db: Optional database session for saving results
             search_provider: Search provider to use
             num_results: Number of search results to retrieve
+            mcp_servers: Optional list of MCP server names to use
             
         Returns:
             Dictionary containing:
@@ -549,10 +566,15 @@ class AnalysisService:
             search_query = f"{target_audience} 消费者 需求 偏好 购买行为 食品"
             logger.info(f"Searching with query: {search_query}")
             
+            search_kwargs = {}
+            if mcp_servers and search_provider == "mcp":
+                search_kwargs["mcp_servers"] = mcp_servers
+            
             search_results = await self.search.search(
                 query=search_query,
                 provider=search_provider,
-                num_results=num_results
+                num_results=num_results,
+                **search_kwargs
             )
             
             if not search_results:
@@ -765,7 +787,8 @@ class AnalysisService:
         project_id: Optional[str] = None,
         db: Optional[Session] = None,
         search_provider: str = "auto",
-        num_results: int = 10
+        num_results: int = 10,
+        mcp_servers: Optional[List[str]] = None
     ) -> Dict[str, Any]:
         """
         Analyze ingredient information and provide formulation recommendations
@@ -777,6 +800,7 @@ class AnalysisService:
             db: Optional database session for saving results
             search_provider: Search provider to use
             num_results: Number of search results to retrieve
+            mcp_servers: Optional list of MCP server names to use
             
         Returns:
             Dictionary containing:
@@ -797,10 +821,15 @@ class AnalysisService:
             search_query = f"{ingredient_name} 成分 营养 功能 配方 法规 过敏原"
             logger.info(f"Searching with query: {search_query}")
             
+            search_kwargs = {}
+            if mcp_servers and search_provider == "mcp":
+                search_kwargs["mcp_servers"] = mcp_servers
+            
             search_results = await self.search.search(
                 query=search_query,
                 provider=search_provider,
-                num_results=num_results
+                num_results=num_results,
+                **search_kwargs
             )
             
             if not search_results:
