@@ -5,6 +5,7 @@ from fastapi import APIRouter, HTTPException, status, Depends
 from sqlalchemy.orm import Session
 import logging
 import asyncio
+import json
 
 from ..schemas.analysis import (
     MarketTrendsRequest,
@@ -141,7 +142,6 @@ async def analyze_market_trends(
             
             # Record history
             try:
-                import json
                 history_service = HistoryService(db)
                 history_service.create_history_record(HistoryCreate(
                     action_type="market_trends",
@@ -239,7 +239,6 @@ async def analyze_competitor(
             
             # Record history
             try:
-                import json
                 history_service = HistoryService(db)
                 history_service.create_history_record(HistoryCreate(
                     action_type="competitor",
@@ -337,7 +336,6 @@ async def analyze_consumer_insights(
             
             # Record history
             try:
-                import json
                 history_service = HistoryService(db)
                 history_service.create_history_record(HistoryCreate(
                     action_type="consumer_insights",
@@ -436,7 +434,6 @@ async def analyze_ingredient(
             
             # Record history
             try:
-                import json
                 history_service = HistoryService(db)
                 history_service.create_history_record(HistoryCreate(
                     action_type="ingredient",

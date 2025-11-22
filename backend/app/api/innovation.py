@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import Optional
 import logging
+import json
 
 from ..models import get_db
 from ..schemas.innovation import (
@@ -161,7 +162,6 @@ async def generate_innovations(
         
         # Record history
         try:
-            import json
             history_service = HistoryService(db)
             history_service.create_history_record(HistoryCreate(
                 action_type="innovation",
