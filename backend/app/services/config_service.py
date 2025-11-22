@@ -88,39 +88,47 @@ class ConfigService:
         if "llm_providers" in config_copy:
             for provider_name, provider_config in config_copy["llm_providers"].items():
                 if "api_key" in provider_config and provider_config["api_key"]:
-                    try:
-                        decrypted_key = decrypt_value(provider_config["api_key"])
-                        # Only set decrypted key if it's not empty and not the encrypted marker
-                        if decrypted_key and not decrypted_key.startswith("ENC:"):
-                            provider_config["api_key"] = decrypted_key
-                        else:
-                            # If decryption returns empty or encrypted marker, keep original
-                            pass
-                    except Exception as e:
-                        # If decryption fails, keep the encrypted value as is but mark as having key
-                        import logging
-                        logging.warning(f"Failed to decrypt API key for LLM provider {provider_name}: {e}")
-                        # Don't set to empty string, keep the encrypted value
-                        pass
+                    encrypted_key = provider_config["api_key"]
+                    # Check if it's actually encrypted (starts with gAAAAA)
+                    if encrypted_key.startswith("gAAAAA"):
+                        try:
+                            decrypted_key = decrypt_value(encrypted_key)
+                            if decrypted_key:
+                                provider_config["api_key"] = decrypted_key
+                            else:
+                                # Decryption returned empty, set to empty
+                                import logging
+                                logging.warning(f"Decryption returned empty for LLM provider {provider_name}")
+                                provider_config["api_key"] = ""
+                        except Exception as e:
+                            # If decryption fails, set to empty to avoid using encrypted key
+                            import logging
+                            logging.error(f"Failed to decrypt API key for LLM provider {provider_name}: {e}")
+                            provider_config["api_key"] = ""
+                    # else: key is not encrypted, use as-is
         
         # Decrypt search provider API keys
         if "search_providers" in config_copy:
             for provider_name, provider_config in config_copy["search_providers"].items():
                 if "api_key" in provider_config and provider_config["api_key"]:
-                    try:
-                        decrypted_key = decrypt_value(provider_config["api_key"])
-                        # Only set decrypted key if it's not empty and not the encrypted marker
-                        if decrypted_key and not decrypted_key.startswith("ENC:"):
-                            provider_config["api_key"] = decrypted_key
-                        else:
-                            # If decryption returns empty or encrypted marker, keep original
-                            pass
-                    except Exception as e:
-                        # If decryption fails, keep the encrypted value as is
-                        import logging
-                        logging.warning(f"Failed to decrypt API key for search provider {provider_name}: {e}")
-                        # Don't set to empty string, keep the encrypted value
-                        pass
+                    encrypted_key = provider_config["api_key"]
+                    # Check if it's actually encrypted (starts with gAAAAA)
+                    if encrypted_key.startswith("gAAAAA"):
+                        try:
+                            decrypted_key = decrypt_value(encrypted_key)
+                            if decrypted_key:
+                                provider_config["api_key"] = decrypted_key
+                            else:
+                                # Decryption returned empty, set to empty
+                                import logging
+                                logging.warning(f"Decryption returned empty for search provider {provider_name}")
+                                provider_config["api_key"] = ""
+                        except Exception as e:
+                            # If decryption fails, set to empty to avoid using encrypted key
+                            import logging
+                            logging.error(f"Failed to decrypt API key for search provider {provider_name}: {e}")
+                            provider_config["api_key"] = ""
+                    # else: key is not encrypted, use as-is
         
         # Decrypt MCP server environment variables
         if "mcpServers" in config_copy:

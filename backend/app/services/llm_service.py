@@ -42,12 +42,17 @@ class LLMService:
     
     def _init_providers(self, config: Dict[str, Any]):
         """Initialize all enabled LLM providers"""
+        import logging
+        logger = logging.getLogger(__name__)
+        
         for name, provider_config in config.items():
             if provider_config.get("enabled", True):
                 try:
                     self.providers[name] = self._init_provider(name, provider_config)
+                    logger.info(f"Successfully initialized LLM provider: {name}")
                 except Exception as e:
-                    print(f"Failed to initialize provider {name}: {e}")
+                    logger.error(f"Failed to initialize provider {name}: {e}")
+                    # Don't add to providers if initialization fails
     
     def _init_provider(self, name: str, config: Dict[str, Any]) -> Dict[str, Any]:
         """
@@ -65,6 +70,10 @@ class LLMService:
         
         if not api_key:
             raise ValueError(f"API key is required for provider {name}")
+        
+        # Check if API key is still encrypted (should not happen)
+        if api_key.startswith("gAAAAA"):
+            raise ValueError(f"API key for provider {name} is still encrypted. Please reconfigure the provider.")
         
         if api_type == "openai":
             # Support OpenAI official and compatible APIs
