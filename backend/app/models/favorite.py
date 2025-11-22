@@ -27,6 +27,7 @@ class Favorite(Base):
     item_type = Column(String, nullable=False, index=True)  # Index for filtering by type
     item_id = Column(String, nullable=False, index=True)  # Index for looking up by item
     title = Column(String, nullable=False)
+    item_data = Column(Text)  # JSON string of the complete item data
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
     
     # Relationships

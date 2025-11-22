@@ -23,6 +23,7 @@ export interface Favorite {
   item_id: string
   title: string
   folder_id: string | null
+  item_data: string | null
   created_at: string
 }
 
@@ -31,6 +32,7 @@ export interface FavoriteCreate {
   item_id: string
   title: string
   folder_id?: string | null
+  item_data?: string | null
 }
 
 export interface FavoriteListResponse {

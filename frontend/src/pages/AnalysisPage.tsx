@@ -35,7 +35,7 @@ export const AnalysisPage: React.FC = () => {
   const [llmProviders, setLlmProviders] = useState<Array<{ name: string; model: string }>>([])
   const [projects, setProjects] = useState<Project[]>([])
   const [selectedProjectId, setSelectedProjectId] = useState<string | undefined>(undefined)
-  const [isSaving, setIsSaving] = useState(false)
+  // Removed: isSaving state - feature not implemented
 
   // Load LLM providers and projects on mount
   useEffect(() => {
@@ -150,14 +150,7 @@ export const AnalysisPage: React.FC = () => {
     }
   }
 
-  const handleSaveResult = () => {
-    setIsSaving(true)
-    // Simulate save - in real implementation, this would save to the project
-    setTimeout(() => {
-      setIsSaving(false)
-      toast.success('分析结果已保存到项目')
-    }, 1000)
-  }
+  // Removed: handleSaveResult - feature not implemented
 
   const tabs = [
     { id: 'market_trends' as AnalysisTab, label: '市场趋势' },
@@ -181,24 +174,20 @@ export const AnalysisPage: React.FC = () => {
         <p className="text-gray-600">使用 AI 进行市场分析、竞品研究、消费者洞察和成分研究</p>
       </div>
 
-      {/* Project Selector */}
-      {projects.length > 0 && (
+      {/* Project Selector - Temporarily hidden until feature is fully implemented */}
+      {false && projects.length > 0 && (
         <div className="bg-white rounded-lg shadow p-4">
           <label htmlFor="project-select" className="block text-sm font-medium text-gray-700 mb-2">
-            关联项目（可选）
+            关联项目（即将推出）
           </label>
           <select
             id="project-select"
             value={selectedProjectId || ''}
             onChange={(e) => setSelectedProjectId(e.target.value || undefined)}
-            className="w-full md:w-1/2 px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            disabled
+            className="w-full md:w-1/2 px-3 py-2 border border-gray-300 rounded-md bg-gray-100 cursor-not-allowed"
           >
-            <option value="">不关联项目</option>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
+            <option value="">功能开发中...</option>
           </select>
         </div>
       )}
@@ -314,8 +303,7 @@ export const AnalysisPage: React.FC = () => {
                 <MarketTrendsResult
                   result={result.analysis as any}
                   searchResults={result.search_results}
-                  onSave={selectedProjectId ? handleSaveResult : undefined}
-                  isSaving={isSaving}
+                  fullResult={result}
                 />
               )}
 
@@ -323,8 +311,7 @@ export const AnalysisPage: React.FC = () => {
                 <CompetitorResult
                   result={result.analysis as any}
                   searchResults={result.search_results}
-                  onSave={selectedProjectId ? handleSaveResult : undefined}
-                  isSaving={isSaving}
+                  fullResult={result}
                 />
               )}
 
@@ -332,8 +319,7 @@ export const AnalysisPage: React.FC = () => {
                 <ConsumerInsightsResult
                   result={result.analysis as any}
                   searchResults={result.search_results}
-                  onSave={selectedProjectId ? handleSaveResult : undefined}
-                  isSaving={isSaving}
+                  fullResult={result}
                 />
               )}
 
@@ -341,8 +327,7 @@ export const AnalysisPage: React.FC = () => {
                 <IngredientResult
                   result={result.analysis as any}
                   searchResults={result.search_results}
-                  onSave={selectedProjectId ? handleSaveResult : undefined}
-                  isSaving={isSaving}
+                  fullResult={result}
                 />
               )}
             </>

@@ -12,8 +12,9 @@ const InnovationPage = lazy(() => import('./pages/InnovationPage'))
 const DocumentsPage = lazy(() => import('./pages/DocumentsPage'))
 const HistoryPage = lazy(() => import('./pages/HistoryPage'))
 const SettingsPage = lazy(() => import('./pages/SettingsPage'))
-const ComponentDemoPage = lazy(() => import('./pages/ComponentDemoPage'))
-const ErrorHandlingDemoPage = lazy(() => import('./pages/ErrorHandlingDemoPage'))
+// Demo pages removed - not needed in production
+// const ComponentDemoPage = lazy(() => import('./pages/ComponentDemoPage'))
+// const ErrorHandlingDemoPage = lazy(() => import('./pages/ErrorHandlingDemoPage'))
 
 function App() {
   return (
@@ -30,8 +31,9 @@ function App() {
                 <Route path="/documents" element={<DocumentsPage />} />
                 <Route path="/history" element={<HistoryPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
-                <Route path="/demo" element={<ComponentDemoPage />} />
-                <Route path="/error-demo" element={<ErrorHandlingDemoPage />} />
+                {/* Demo pages removed - not needed in production */}
+                {/* <Route path="/demo" element={<ComponentDemoPage />} /> */}
+                {/* <Route path="/error-demo" element={<ErrorHandlingDemoPage />} /> */}
               </Routes>
             </Suspense>
           </Layout>

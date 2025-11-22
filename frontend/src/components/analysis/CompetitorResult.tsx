@@ -2,20 +2,19 @@
  * Competitor Analysis Result Display Component
  */
 import React from 'react'
-import type { CompetitorAnalysisResult, SearchResult } from '../../types/analysis'
+import { AddToFavoriteButton } from '../AddToFavoriteButton'
+import type { CompetitorAnalysisResult, SearchResult, AnalysisResponse } from '../../types/analysis'
 
 interface CompetitorResultProps {
   result: CompetitorAnalysisResult
   searchResults: SearchResult[]
-  onSave?: () => void
-  isSaving?: boolean
+  fullResult?: AnalysisResponse
 }
 
 export const CompetitorResult: React.FC<CompetitorResultProps> = ({
   result,
   searchResults,
-  onSave,
-  isSaving
+  fullResult
 }) => {
   return (
     <div className="space-y-6">
@@ -162,16 +161,15 @@ export const CompetitorResult: React.FC<CompetitorResultProps> = ({
         </div>
       )}
 
-      {/* Save Button */}
-      {onSave && (
+      {/* Add to Favorite Button */}
+      {fullResult && (
         <div className="flex justify-end">
-          <button
-            onClick={onSave}
-            disabled={isSaving}
-            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
-          >
-            {isSaving ? '保存中...' : '保存到项目'}
-          </button>
+          <AddToFavoriteButton
+            itemType="competitor"
+            itemId={fullResult.id || 'unknown'}
+            title={`竞品分析 - ${new Date().toLocaleDateString()}`}
+            itemData={fullResult}
+          />
         </div>
       )}
     </div>

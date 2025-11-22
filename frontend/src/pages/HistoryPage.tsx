@@ -2,7 +2,7 @@
  * HistoryPage - History and favorites management page
  */
 import React, { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+// import { useNavigate } from 'react-router-dom' // Removed: not needed
 import { Button } from '../components/Button'
 import { Input } from '../components/Input'
 import { Select } from '../components/Select'
@@ -12,6 +12,7 @@ import { Pagination } from '../components/Pagination'
 import { useToast } from '../components/Toast'
 import { shouldLogError } from '../utils/errorHandler'
 import { HistoryDetailView } from '../components/HistoryDetailView'
+import { FavoriteDetailView } from '../components/FavoriteDetailView'
 import type { History } from '../types/history'
 import type { Favorite, FavoriteFolder } from '../types/favorite'
 import {
@@ -27,10 +28,10 @@ import {
 } from '../services/favoriteService'
 
 type TabType = 'history' | 'favorites'
-type ModalMode = 'createFolder' | 'deleteFolder' | 'deleteHistory' | 'deleteFavorite' | 'viewDetail' | null
+type ModalMode = 'createFolder' | 'deleteFolder' | 'deleteHistory' | 'deleteFavorite' | 'viewDetail' | 'viewFavoriteDetail' | null
 
 export const HistoryPage: React.FC = () => {
-  const navigate = useNavigate()
+  // const navigate = useNavigate() // Removed: not needed anymore
   const [activeTab, setActiveTab] = useState<TabType>('history')
   const [loading, setLoading] = useState(true)
   const toast = useToast()
@@ -139,23 +140,8 @@ export const HistoryPage: React.FC = () => {
   }
 
   const handleViewFavoriteDetail = (favorite: Favorite) => {
-    // Navigate to the appropriate page based on item type
-    const itemTypeRoutes: Record<string, string> = {
-      analysis: '/analysis',
-      innovation: '/innovation',
-      document: '/documents',
-      project: '/projects',
-    }
-
-    const route = itemTypeRoutes[favorite.item_type]
-    if (route) {
-      // Store the favorite data in sessionStorage
-      sessionStorage.setItem('viewFavoriteItem', JSON.stringify(favorite))
-      navigate(route)
-      toast.info('正在加载收藏详情...')
-    } else {
-      toast.error('未知的收藏类型')
-    }
+    setSelectedItem(favorite)
+    setModalMode('viewFavoriteDetail')
   }
 
   const handleDeleteHistory = async () => {
@@ -806,6 +792,130 @@ export const HistoryPage: React.FC = () => {
                   
                   <div className="border-t pt-4">
                     <HistoryDetailView history={selectedItem as History} />
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="bg-gray-50 px-6 py-4 border-t border-gray-200">
+                <div className="flex justify-end gap-3">
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setModalMode(null)
+                      setSelectedItem(null)
+                      setModalSize('large')
+                    }}
+                  >
+                    关闭
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* View Favorite Detail Modal */}
+      {modalMode === 'viewFavoriteDetail' && selectedItem && (
+        <div className="fixed inset-0 z-50 overflow-y-auto">
+          <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+            {/* Background overlay */}
+            <div 
+              className="fixed inset-0 transition-opacity bg-gray-500 bg-opacity-75"
+              onClick={() => {
+                setModalMode(null)
+                setSelectedItem(null)
+              }}
+            />
+
+            {/* Modal panel */}
+            <div 
+              className={`inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle ${
+                modalSize === 'fullscreen' 
+                  ? 'w-screen h-screen max-w-none max-h-none m-0 rounded-none' 
+                  : modalSize === 'large'
+                  ? 'sm:max-w-6xl sm:w-full max-h-[90vh]'
+                  : 'sm:max-w-3xl sm:w-full max-h-[80vh]'
+              }`}
+            >
+              {/* Header */}
+              <div className="bg-gradient-to-r from-yellow-600 to-orange-600 px-6 py-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-semibold text-white">
+                    ⭐ 收藏详情
+                  </h3>
+                  <div className="flex items-center gap-2">
+                    {/* Size toggle buttons */}
+                    <div className="flex gap-1 bg-white/20 rounded-lg p-1">
+                      <button
+                        onClick={() => setModalSize('normal')}
+                        className={`px-3 py-1 text-xs rounded transition-colors ${
+                          modalSize === 'normal' 
+                            ? 'bg-white text-orange-700 font-medium' 
+                            : 'text-white hover:bg-white/30'
+                        }`}
+                        title="正常大小"
+                      >
+                        📱
+                      </button>
+                      <button
+                        onClick={() => setModalSize('large')}
+                        className={`px-3 py-1 text-xs rounded transition-colors ${
+                          modalSize === 'large' 
+                            ? 'bg-white text-orange-700 font-medium' 
+                            : 'text-white hover:bg-white/30'
+                        }`}
+                        title="大窗口"
+                      >
+                        💻
+                      </button>
+                      <button
+                        onClick={() => setModalSize('fullscreen')}
+                        className={`px-3 py-1 text-xs rounded transition-colors ${
+                          modalSize === 'fullscreen' 
+                            ? 'bg-white text-orange-700 font-medium' 
+                            : 'text-white hover:bg-white/30'
+                        }`}
+                        title="全屏"
+                      >
+                        🖥️
+                      </button>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setModalMode(null)
+                        setSelectedItem(null)
+                      }}
+                      className="text-white hover:bg-white/20 rounded-lg p-2 transition-colors"
+                    >
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Content */}
+              <div className={`overflow-y-auto ${modalSize === 'fullscreen' ? 'h-[calc(100vh-140px)]' : 'max-h-[calc(90vh-140px)]'}`}>
+                <div className="px-6 py-4 space-y-4">
+                  <div className="bg-yellow-50 rounded-lg p-4 space-y-3">
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex items-center px-3 py-1 rounded-full text-sm font-medium bg-yellow-100 text-yellow-800">
+                        {getItemTypeLabel((selectedItem as Favorite).item_type)}
+                      </span>
+                      <span className="text-sm text-gray-500">
+                        {formatDate((selectedItem as Favorite).created_at)}
+                      </span>
+                    </div>
+                    
+                    <div>
+                      <p className="text-sm font-medium text-gray-600">收藏标题：</p>
+                      <p className="text-gray-900">{(selectedItem as Favorite).title}</p>
+                    </div>
+                  </div>
+                  
+                  <div className="border-t pt-4">
+                    <FavoriteDetailView favorite={selectedItem as Favorite} />
                   </div>
                 </div>
               </div>

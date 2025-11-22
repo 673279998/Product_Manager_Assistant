@@ -40,6 +40,7 @@ class FavoriteBase(BaseModel):
     item_id: str = Field(..., description="收藏项ID")
     title: str = Field(..., description="收藏项标题")
     folder_id: Optional[str] = Field(None, description="所属收藏夹ID")
+    item_data: Optional[str] = Field(None, description="完整的收藏项数据（JSON字符串）")
 
 
 class FavoriteCreate(FavoriteBase):

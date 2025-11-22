@@ -2,20 +2,19 @@
  * Consumer Insights Analysis Result Display Component
  */
 import React from 'react'
-import type { ConsumerInsightsResult as ConsumerInsightsResultType, SearchResult } from '../../types/analysis'
+import { AddToFavoriteButton } from '../AddToFavoriteButton'
+import type { ConsumerInsightsResult as ConsumerInsightsResultType, SearchResult, AnalysisResponse } from '../../types/analysis'
 
 interface ConsumerInsightsResultProps {
   result: ConsumerInsightsResultType
   searchResults: SearchResult[]
-  onSave?: () => void
-  isSaving?: boolean
+  fullResult?: AnalysisResponse
 }
 
 export const ConsumerInsightsResult: React.FC<ConsumerInsightsResultProps> = ({
   result,
   searchResults,
-  onSave,
-  isSaving
+  fullResult
 }) => {
   return (
     <div className="space-y-6">
@@ -158,16 +157,15 @@ export const ConsumerInsightsResult: React.FC<ConsumerInsightsResultProps> = ({
         </div>
       )}
 
-      {/* Save Button */}
-      {onSave && (
+      {/* Add to Favorite Button */}
+      {fullResult && (
         <div className="flex justify-end">
-          <button
-            onClick={onSave}
-            disabled={isSaving}
-            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
-          >
-            {isSaving ? '保存中...' : '保存到项目'}
-          </button>
+          <AddToFavoriteButton
+            itemType="consumer_insights"
+            itemId={fullResult.id || 'unknown'}
+            title={`消费者洞察 - ${new Date().toLocaleDateString()}`}
+            itemData={fullResult}
+          />
         </div>
       )}
     </div>

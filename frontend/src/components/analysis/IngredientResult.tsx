@@ -2,20 +2,19 @@
  * Ingredient Analysis Result Display Component
  */
 import React from 'react'
-import type { IngredientAnalysisResult, SearchResult } from '../../types/analysis'
+import { AddToFavoriteButton } from '../AddToFavoriteButton'
+import type { IngredientAnalysisResult, SearchResult, AnalysisResponse } from '../../types/analysis'
 
 interface IngredientResultProps {
   result: IngredientAnalysisResult
   searchResults: SearchResult[]
-  onSave?: () => void
-  isSaving?: boolean
+  fullResult?: AnalysisResponse
 }
 
 export const IngredientResult: React.FC<IngredientResultProps> = ({
   result,
   searchResults,
-  onSave,
-  isSaving
+  fullResult
 }) => {
   return (
     <div className="space-y-6">
@@ -194,16 +193,15 @@ export const IngredientResult: React.FC<IngredientResultProps> = ({
         </div>
       )}
 
-      {/* Save Button */}
-      {onSave && (
+      {/* Add to Favorite Button */}
+      {fullResult && (
         <div className="flex justify-end">
-          <button
-            onClick={onSave}
-            disabled={isSaving}
-            className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
-          >
-            {isSaving ? '保存中...' : '保存到项目'}
-          </button>
+          <AddToFavoriteButton
+            itemType="ingredient"
+            itemId={fullResult.id || 'unknown'}
+            title={`成分研究 - ${new Date().toLocaleDateString()}`}
+            itemData={fullResult}
+          />
         </div>
       )}
     </div>
