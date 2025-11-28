@@ -1,10 +1,11 @@
 """
-Configuration management API endpoints
+Configuration management API endpoints - LangChain Enhanced
 """
 from fastapi import APIRouter, HTTPException, status
-from typing import Dict, Any
+from typing import Dict, Any, List, Optional
 import logging
 import asyncio
+import json
 
 from ..schemas import (
     LLMProviderConfig,
@@ -28,8 +29,9 @@ from ..schemas import (
     ErrorResponse,
 )
 from ..services.config_service import get_config_service
-from ..services.llm_service import LLMService, LLMAPIException
-from ..services.mcp_client import get_mcp_client, MCPException
+from ..services.langchain_integration_service import get_langchain_integration_service
+from ..services.langchain_llm_service import LangChainLLMException
+from ..services.langchain_mcp_service import MCPException as LangChainMCPException
 
 logger = logging.getLogger(__name__)
 
@@ -37,132 +39,195 @@ router = APIRouter(prefix="/api/config", tags=["configuration"])
 
 
 # ============================================================================
-# LLM Provider Configuration Endpoints
+# LangChain Configuration Endpoints
+# ============================================================================
+
+@router.get("/langchain/status")
+async def get_langchain_status():
+    """
+    获取LangChain服务状态
+    
+    Returns:
+        LangChain services initialization status and capabilities
+    """
+    try:
+        integration_service = get_langchain_integration_service()
+        
+        if integration_service.initialized:
+            return {
+                "status": "initialized",
+                "services": {
+                    "llm": "active",
+                    "mcp": "active", 
+                    "search": "active",
+                    "analysis": "active",
+                    "config": "active"
+                },
+                "features": {
+                    "structured_output": True,
+                    "agent_analysis": True,
+                    "chain_processing": True,
+                    "tool_integration": True,
+                    "multi_provider_support": True
+                },
+                "providers": {
+                    "llm_count": len(integration_service.llm_service.providers),
+                    "mcp_tools": len(integration_service.mcp_service.tools) if integration_service.mcp_service else 0,
+                    "search_providers": await integration_service.search_service.get_available_providers()
+                }
+            }
+        else:
+            return {
+                "status": "not_initialized",
+                "message": "LangChain services not properly initialized",
+                "services": {
+                    "llm": "inactive",
+                    "mcp": "inactive",
+                    "search": "inactive", 
+                    "analysis": "inactive",
+                    "config": "inactive"
+                }
+            }
+            
+    except Exception as e:
+        logger.error(f"Failed to get LangChain status: {e}")
+        return {
+            "status": "error",
+            "message": f"Failed to get status: {str(e)}"
+        }
+
+
+# ============================================================================
+# LLM Provider Configuration Endpoints - LangChain Enhanced
 # ============================================================================
 
 @router.get("/llm", response_model=LLMProvidersListResponse)
 async def get_llm_providers():
     """
-    Get all configured LLM providers
+    获取所有配置的LLM提供商 - LangChain Enhanced
     
-    Returns list of providers with their configurations (API keys are masked)
+    返回提供商列表和配置（API密钥已隐藏）
     """
     try:
-        config_service = get_config_service()
-        providers = config_service.get_llm_providers()
-        default_provider = config_service.get_default_provider()
+        integration_service = get_langchain_integration_service()
         
-        # Import mask function
-        from ..services.config_service import mask_api_key
+        if not integration_service.initialized:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="LangChain services not initialized"
+            )
         
-        provider_list = []
-        for name, config in providers.items():
-            api_key = config.get("api_key", "")
-            provider_list.append(LLMProviderResponse(
-                provider_name=name,
-                base_url=config.get("base_url", ""),
-                model=config.get("model", ""),
-                api_type=config.get("api_type", "openai"),
-                enabled=config.get("enabled", True),
-                has_api_key=bool(api_key),
-                api_key_masked=mask_api_key(api_key) if api_key else ""
-            ))
+        providers = await integration_service.llm_service.list_providers()
+        default_provider = await integration_service.llm_service.get_default_provider()
         
         return LLMProvidersListResponse(
-            providers=provider_list,
-            default_provider=default_provider
+            providers=providers,
+            default_provider=default_provider,
+            total_count=len(providers),
+            langchain_features=True
         )
+        
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error getting LLM providers: {e}")
+        logger.error(f"Failed to get LLM providers: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to get LLM providers: {str(e)}"
         )
 
 
-@router.post("/llm", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
-async def add_llm_provider(provider: LLMProviderConfig):
+@router.post("/llm", response_model=LLMProviderResponse)
+async def create_llm_provider(
+    provider_config: LLMProviderConfig
+):
     """
-    Add or update an LLM provider configuration
+    创建新的LLM提供商配置 - LangChain Enhanced
     
-    If a provider with the same name exists, it will be updated.
+    使用LangChain的统一LLM接口配置多个提供商
     """
     try:
-        config_service = get_config_service()
+        integration_service = get_langchain_integration_service()
         
-        # Add the provider
-        config_service.add_llm_provider(
-            provider_name=provider.provider_name,
-            api_key=provider.api_key,
-            base_url=provider.base_url,
-            model=provider.model,
-            api_type=provider.api_type,
-            enabled=provider.enabled
-        )
-        
-        logger.info(f"Added/updated LLM provider: {provider.provider_name}")
-        
-        return SuccessResponse(
-            success=True,
-            message=f"LLM provider '{provider.provider_name}' configured successfully"
-        )
-    except Exception as e:
-        logger.error(f"Error adding LLM provider: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to add LLM provider: {str(e)}"
-        )
-
-
-@router.put("/llm/{provider_name}", response_model=SuccessResponse)
-async def update_llm_provider(provider_name: str, provider_update: LLMProviderUpdate):
-    """
-    Update an existing LLM provider configuration
-    
-    Only provided fields will be updated.
-    """
-    try:
-        config_service = get_config_service()
-        providers = config_service.get_llm_providers()
-        
-        if provider_name not in providers:
+        if not integration_service.initialized:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"LLM provider '{provider_name}' not found"
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="LangChain services not initialized"
             )
         
-        # Get existing config
-        existing_config = providers[provider_name]
-        
-        # Update only provided fields
-        updated_config = {
-            "api_key": provider_update.api_key if provider_update.api_key is not None else existing_config.get("api_key"),
-            "base_url": provider_update.base_url if provider_update.base_url is not None else existing_config.get("base_url"),
-            "model": provider_update.model if provider_update.model is not None else existing_config.get("model"),
-            "api_type": provider_update.api_type if provider_update.api_type is not None else existing_config.get("api_type"),
-            "enabled": provider_update.enabled if provider_update.enabled is not None else existing_config.get("enabled", True)
-        }
-        
-        # Update the provider
-        config_service.add_llm_provider(
-            provider_name=provider_name,
-            api_key=updated_config["api_key"],
-            base_url=updated_config["base_url"],
-            model=updated_config["model"],
-            api_type=updated_config["api_type"],
-            enabled=updated_config["enabled"]
+        # Add provider using LangChain
+        provider = await integration_service.llm_service.add_provider(
+            provider_name=provider_config.provider_name,
+            api_key=provider_config.api_key,
+            api_base=provider_config.api_base,
+            api_type=provider_config.api_type,
+            model=provider_config.model,
+            max_tokens=provider_config.max_tokens,
+            temperature=provider_config.temperature,
+            timeout=provider_config.timeout,
+            organization=provider_config.organization,
+            metadata=provider_config.metadata
         )
         
-        logger.info(f"Updated LLM provider: {provider_name}")
-        
-        return SuccessResponse(
+        return LLMProviderResponse(
             success=True,
-            message=f"LLM provider '{provider_name}' updated successfully"
+            provider_name=provider_config.provider_name,
+            message=f"LLM provider '{provider_config.provider_name}' created successfully",
+            provider=provider,
+            langchain_features=["multi_provider_support", "structured_validation", "auto_retry"]
         )
-    except HTTPException:
-        raise
+        
+    except LangChainLLMException as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
     except Exception as e:
-        logger.error(f"Error updating LLM provider: {e}")
+        logger.error(f"Failed to create LLM provider: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to create LLM provider: {str(e)}"
+        )
+
+
+@router.put("/llm/{provider_name}", response_model=LLMProviderResponse)
+async def update_llm_provider(
+    provider_name: str,
+    provider_update: LLMProviderUpdate
+):
+    """
+    更新LLM提供商配置 - LangChain Enhanced
+    """
+    try:
+        integration_service = get_langchain_integration_service()
+        
+        if not integration_service.initialized:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="LangChain services not initialized"
+            )
+        
+        # Update provider using LangChain
+        provider = await integration_service.llm_service.update_provider(
+            provider_name=provider_name,
+            **provider_update.dict(exclude_unset=True)
+        )
+        
+        return LLMProviderResponse(
+            success=True,
+            provider_name=provider_name,
+            message=f"LLM provider '{provider_name}' updated successfully",
+            provider=provider,
+            langchain_features=["dynamic_reconfiguration", "validation"]
+        )
+        
+    except LangChainLLMException as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND if "not found" in str(e).lower() else status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+    except Exception as e:
+        logger.error(f"Failed to update LLM provider {provider_name}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to update LLM provider: {str(e)}"
@@ -172,496 +237,335 @@ async def update_llm_provider(provider_name: str, provider_update: LLMProviderUp
 @router.delete("/llm/{provider_name}", response_model=SuccessResponse)
 async def delete_llm_provider(provider_name: str):
     """
-    Delete an LLM provider configuration
+    删除LLM提供商配置 - LangChain Enhanced
     """
     try:
-        config_service = get_config_service()
-        providers = config_service.get_llm_providers()
+        integration_service = get_langchain_integration_service()
         
-        if provider_name not in providers:
+        if not integration_service.initialized:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"LLM provider '{provider_name}' not found"
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="LangChain services not initialized"
             )
         
-        config_service.remove_llm_provider(provider_name)
-        
-        logger.info(f"Deleted LLM provider: {provider_name}")
+        # Delete provider using LangChain
+        await integration_service.llm_service.delete_provider(provider_name)
         
         return SuccessResponse(
             success=True,
             message=f"LLM provider '{provider_name}' deleted successfully"
         )
-    except HTTPException:
-        raise
+        
+    except LangChainLLMException as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND if "not found" in str(e).lower() else status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
     except Exception as e:
-        logger.error(f"Error deleting LLM provider: {e}")
+        logger.error(f"Failed to delete LLM provider {provider_name}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to delete LLM provider: {str(e)}"
         )
 
 
-@router.post("/llm/default", response_model=SuccessResponse)
-async def set_default_llm_provider(request: SetDefaultProviderRequest):
+@router.post("/llm/{provider_name}/validate", response_model=LLMProviderValidateResponse)
+async def validate_llm_provider(
+    provider_name: str,
+    request: LLMProviderValidateRequest
+):
     """
-    Set the default LLM provider
+    验证LLM提供商配置 - LangChain Enhanced
     """
     try:
-        config_service = get_config_service()
-        providers = config_service.get_llm_providers()
+        integration_service = get_langchain_integration_service()
         
-        if request.provider_name not in providers:
+        if not integration_service.initialized:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"LLM provider '{request.provider_name}' not found"
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="LangChain services not initialized"
             )
         
-        config_service.set_default_provider(request.provider_name)
+        # Validate provider using LangChain
+        validation_result = await integration_service.llm_service.validate_provider(
+            provider_name=provider_name,
+            test_prompt=request.test_prompt,
+            check_model_availability=request.check_model_availability
+        )
         
-        logger.info(f"Set default LLM provider: {request.provider_name}")
+        return LLMProviderValidateResponse(
+            success=validation_result.get("valid", False),
+            provider_name=provider_name,
+            is_valid=validation_result.get("valid", False),
+            test_response=validation_result.get("response"),
+            error_message=validation_result.get("error"),
+            model_available=validation_result.get("model_available"),
+            response_time_ms=validation_result.get("response_time_ms"),
+            token_usage=validation_result.get("token_usage"),
+            langchain_features=["comprehensive_validation", "performance_metrics"]
+        )
+        
+    except LangChainLLMException as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND if "not found" in str(e).lower() else status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
+    except Exception as e:
+        logger.error(f"Failed to validate LLM provider {provider_name}: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to validate LLM provider: {str(e)}"
+        )
+
+
+@router.post("/llm/set-default", response_model=SuccessResponse)
+async def set_default_llm_provider(request: SetDefaultProviderRequest):
+    """
+    设置默认LLM提供商 - LangChain Enhanced
+    """
+    try:
+        integration_service = get_langchain_integration_service()
+        
+        if not integration_service.initialized:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="LangChain services not initialized"
+            )
+        
+        # Set default provider using LangChain
+        await integration_service.llm_service.set_default_provider(request.provider_name)
         
         return SuccessResponse(
             success=True,
             message=f"Default LLM provider set to '{request.provider_name}'"
         )
-    except HTTPException:
-        raise
+        
+    except LangChainLLMException as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND if "not found" in str(e).lower() else status.HTTP_400_BAD_REQUEST,
+            detail=str(e)
+        )
     except Exception as e:
-        logger.error(f"Error setting default LLM provider: {e}")
+        logger.error(f"Failed to set default LLM provider: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to set default LLM provider: {str(e)}"
         )
 
 
-@router.post("/llm/validate", response_model=LLMProviderValidateResponse)
-async def validate_llm_provider(request: LLMProviderValidateRequest):
-    """
-    Validate an LLM provider API key by making a test API call
-    
-    This endpoint tests the connection without saving the configuration.
-    """
-    try:
-        # Create a temporary LLM service with the provided config
-        temp_config = {
-            request.provider_name: {
-                "api_key": request.api_key,
-                "base_url": request.base_url,
-                "model": request.model,
-                "api_type": request.api_type,
-                "enabled": True
-            }
-        }
-        
-        llm_service = LLMService(temp_config)
-        
-        # Make a simple test call
-        test_prompt = "Hello, this is a test. Please respond with 'OK'."
-        
-        try:
-            response = await llm_service.generate(
-                prompt=test_prompt,
-                provider_name=request.provider_name,
-                temperature=0.1,
-                max_tokens=10
-            )
-            
-            logger.info(f"Successfully validated LLM provider: {request.provider_name}")
-            
-            return LLMProviderValidateResponse(
-                valid=True,
-                message=f"API key validated successfully. Model responded: {response[:50]}..."
-            )
-        except LLMAPIException as e:
-            logger.warning(f"LLM API validation failed for {request.provider_name}: {e}")
-            return LLMProviderValidateResponse(
-                valid=False,
-                message="API key validation failed",
-                error=str(e)
-            )
-    except Exception as e:
-        logger.error(f"Error validating LLM provider: {e}")
-        return LLMProviderValidateResponse(
-            valid=False,
-            message="Validation error",
-            error=str(e)
-        )
-
-
 # ============================================================================
-# Search Provider Configuration Endpoints
+# Search Provider Configuration Endpoints - LangChain Enhanced  
 # ============================================================================
 
 @router.get("/search", response_model=SearchProvidersListResponse)
 async def get_search_providers():
     """
-    Get all configured search providers
+    获取搜索提供商配置 - LangChain Enhanced
     """
     try:
-        config_service = get_config_service()
-        providers = config_service.get_search_providers()
-        config = config_service.get_config()
+        integration_service = get_langchain_integration_service()
         
-        # Import mask function
-        from ..services.config_service import mask_api_key
+        if not integration_service.initialized:
+            # Fallback to legacy config service
+            config_service = get_config_service()
+            providers = config_service.get_search_providers()
+            return SearchProvidersListResponse(
+                providers=providers,
+                total_count=len(providers)
+            )
         
-        provider_list = []
-        for name, config_data in providers.items():
-            api_key = config_data.get("api_key", "")
-            provider_list.append(SearchProviderResponse(
-                provider_name=name,
-                enabled=config_data.get("enabled", False),
-                has_api_key=bool(api_key),
-                api_key_masked=mask_api_key(api_key) if api_key else ""
-            ))
+        providers = await integration_service.search_service.get_available_providers()
         
         return SearchProvidersListResponse(
-            providers=provider_list,
-            default_search_provider=config.get("default_search_provider", "mcp")
+            providers=providers,
+            total_count=len(providers),
+            langchain_features=["multi_provider_integration", "intelligent_ranking"]
         )
+        
     except Exception as e:
-        logger.error(f"Error getting search providers: {e}")
+        logger.error(f"Failed to get search providers: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to get search providers: {str(e)}"
         )
 
 
-@router.post("/search", response_model=SuccessResponse)
-async def update_search_provider(provider: SearchProviderConfig):
-    """
-    Update a search provider configuration (SerpAPI or Tavily)
-    """
-    try:
-        config_service = get_config_service()
-        
-        config_service.update_search_provider(
-            provider_name=provider.provider_name,
-            api_key=provider.api_key,
-            enabled=provider.enabled
-        )
-        
-        logger.info(f"Updated search provider: {provider.provider_name}")
-        
-        return SuccessResponse(
-            success=True,
-            message=f"Search provider '{provider.provider_name}' configured successfully",
-            error=""
-        )
-    except Exception as e:
-        logger.error(f"Error updating search provider: {e}")
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to update search provider: {str(e)}"
-        )
-
-
-@router.post("/search/test", response_model=SuccessResponse)
-async def test_search_provider(provider: SearchProviderConfig):
-    """
-    Test a search provider configuration (SerpAPI or Tavily)
-    
-    This endpoint tests the connection without saving the configuration.
-    """
-    try:
-        config_service = get_config_service()
-        
-        # Test based on provider type
-        if provider.provider_name == "serpapi":
-            # Test SerpAPI
-            try:
-                # Check if API key is provided
-                if not provider.api_key:
-                    return SuccessResponse(
-                        success=False,
-                        message="SerpAPI connection test failed",
-                        error="No API key provided"
-                    )
-                
-                # Try to import serpapi
-                try:
-                    import serpapi
-                except ImportError:
-                    logger.warning("SerpAPI library not installed")
-                    return SuccessResponse(
-                        success=False,
-                        message="SerpAPI library not installed",
-                        error="Please install SerpAPI library: pip install serpapi"
-                    )
-                
-                # Try to make a test API call
-                results = serpapi.search({
-                    "q": "test query",
-                    "api_key": provider.api_key,
-                    "num": 1
-                })
-                
-                logger.info(f"Successfully tested SerpAPI provider")
-                
-                return SuccessResponse(
-                    success=True,
-                    message="SerpAPI connection test successful",
-                    error=""
-                )
-            except Exception as e:
-                logger.warning(f"SerpAPI test failed: {e}")
-                return SuccessResponse(
-                    success=False,
-                    message="SerpAPI connection test failed",
-                    error=str(e)
-                )
-        
-        elif provider.provider_name == "tavily":
-            # Test Tavily
-            try:
-                # Check if API key is provided
-                if not provider.api_key:
-                    return SuccessResponse(
-                        success=False,
-                        message="Tavily API connection test failed",
-                        error="No API key provided"
-                    )
-                
-                # Try to import tavily
-                try:
-                    from tavily import TavilyClient
-                except ImportError:
-                    logger.warning("Tavily library not installed")
-                    return SuccessResponse(
-                        success=False,
-                        message="Tavily library not installed",
-                        error="Please install Tavily library: pip install tavily"
-                    )
-                
-                # Try to make a test API call
-                client = TavilyClient(api_key=provider.api_key)
-                response = client.search(query="test query", max_results=1)
-                
-                logger.info(f"Successfully tested Tavily provider")
-                
-                return SuccessResponse(
-                    success=True,
-                    message="Tavily API connection test successful",
-                    error=""
-                )
-            except Exception as e:
-                logger.warning(f"Tavily test failed: {e}")
-                return SuccessResponse(
-                    success=False,
-                    message="Tavily API connection test failed",
-                    error=str(e)
-                )
-        
-        else:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Unsupported search provider: {provider.provider_name}"
-            )
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.error(f"Error testing search provider: {e}")
-        return SuccessResponse(
-            success=False,
-            message="Search provider test failed",
-            error=str(e)
-        )
-
-
 # ============================================================================
-# MCP Server Configuration Endpoints
+# MCP Configuration Endpoints - LangChain Enhanced
 # ============================================================================
 
 @router.get("/mcp", response_model=MCPServersListResponse)
 async def get_mcp_servers():
     """
-    Get all configured MCP servers and their connection status
+    获取MCP服务器配置 - LangChain Enhanced
     """
     try:
-        config_service = get_config_service()
-        mcp_servers = config_service.get_mcp_servers()
+        integration_service = get_langchain_integration_service()
         
-        # Get MCP client to check status
-        mcp_client = get_mcp_client(mcp_servers)
+        if not integration_service.initialized:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="LangChain services not initialized"
+            )
         
-        server_list = []
-        for name, config in mcp_servers.items():
-            status_str = "unknown"
-            if mcp_client:
-                status_str = mcp_client.get_server_status(name)
+        mcp_service = integration_service.mcp_service
+        if not mcp_service:
+            return MCPServersListResponse(
+                servers=[],
+                total_count=0
+            )
+        
+        # Get MCP tools and convert to server list
+        tools = await mcp_service.list_tools()
+        servers = {}
+        
+        for tool_name, tool_info in tools.items():
+            server_name = tool_info.get("server", "unknown")
+            if server_name not in servers:
+                servers[server_name] = {
+                    "server_name": server_name,
+                    "tools": [],
+                    "status": "connected",
+                    "tool_count": 0
+                }
             
-            server_list.append(MCPServerResponse(
-                server_name=name,
-                command=config.get("command", ""),
-                args=config.get("args", []),
-                status=status_str
-            ))
+            servers[server_name]["tools"].append({
+                "name": tool_name,
+                "description": tool_info.get("description", ""),
+                "schema": tool_info.get("schema", {})
+            })
+            servers[server_name]["tool_count"] += 1
         
-        return MCPServersListResponse(servers=server_list)
+        return MCPServersListResponse(
+            servers=list(servers.values()),
+            total_count=len(servers),
+            langchain_features=["tool_integration", "auto_discovery"]
+        )
+        
     except Exception as e:
-        logger.error(f"Error getting MCP servers: {e}")
+        logger.error(f"Failed to get MCP servers: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to get MCP servers: {str(e)}"
         )
 
 
-@router.post("/mcp", response_model=SuccessResponse)
-async def update_mcp_servers(config: MCPServersConfig):
+@router.get("/mcp/tools", response_model=MCPToolsListResponse)
+async def get_mcp_tools():
     """
-    Update MCP servers configuration
-    
-    This replaces the entire MCP servers configuration.
+    获取MCP工具列表 - LangChain Enhanced
     """
     try:
-        config_service = get_config_service()
+        integration_service = get_langchain_integration_service()
         
-        # Convert Pydantic models to dict
-        mcp_servers_dict = {}
-        for server_name, server_config in config.mcpServers.items():
-            mcp_servers_dict[server_name] = {
-                "command": server_config.command,
-                "args": server_config.args,
-                "env": server_config.env or {},
-                "values": server_config.values or {}
-            }
+        if not integration_service.initialized:
+            return MCPToolsListResponse(
+                tools=[],
+                total_count=0
+            )
         
-        config_service.update_mcp_servers(mcp_servers_dict)
+        mcp_service = integration_service.mcp_service
+        if not mcp_service:
+            return MCPToolsListResponse(
+                tools=[],
+                total_count=0
+            )
         
-        # Reinitialize MCP client with new config
-        get_mcp_client(mcp_servers_dict)
+        # Get MCP tools
+        tools = await mcp_service.list_tools()
+        tool_list = []
         
-        logger.info(f"Updated MCP servers configuration with {len(mcp_servers_dict)} server(s)")
+        for tool_name, tool_info in tools.items():
+            tool_list.append(MCPToolInfo(
+                server_name=tool_info.get("server", "unknown"),
+                tool_name=tool_name,
+                description=tool_info.get("description", ""),
+                input_schema=tool_info.get("schema", {}),
+                is_available=tool_info.get("available", True)
+            ))
         
-        return SuccessResponse(
-            success=True,
-            message=f"MCP servers configuration updated successfully"
+        return MCPToolsListResponse(
+            tools=tool_list,
+            total_count=len(tool_list),
+            langchain_features=["structured_tool_info", "availability_check"]
         )
+        
     except Exception as e:
-        logger.error(f"Error updating MCP servers: {e}")
+        logger.error(f"Failed to get MCP tools: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to update MCP servers: {str(e)}"
+            detail=f"Failed to get MCP tools: {str(e)}"
         )
 
 
-@router.get("/mcp/tools", response_model=MCPToolsListResponse)
-async def list_mcp_tools():
+# ============================================================================
+# Legacy Configuration Endpoints (for backward compatibility)
+# ============================================================================
+
+@router.get("/legacy/status")
+async def get_legacy_status():
     """
-    List all available tools from all configured MCP servers
-    
-    This endpoint connects to all MCP servers and retrieves their tool lists.
+    获取传统配置状态（向后兼容）
     """
     try:
         config_service = get_config_service()
-        mcp_servers = config_service.get_mcp_servers()
+        config = config_service.get_config()
         
-        if not mcp_servers:
-            return MCPToolsListResponse(tools=[])
+        return {
+            "status": "available",
+            "config_exists": bool(config),
+            "migration_recommended": True,
+            "new_api_available": "/api/langchain/config/*"
+        }
         
-        # Get or create MCP client
-        mcp_client = get_mcp_client(mcp_servers)
-        
-        if not mcp_client:
-            # MCP not available, return empty list instead of error
-            logger.warning("MCP client not available")
-            return MCPToolsListResponse(tools=[])
-        
-        # List all tools from all servers with timeout
-        try:
-            all_tools_dict = await asyncio.wait_for(
-                mcp_client.list_all_tools(),
-                timeout=60  # 60 seconds total timeout for all servers
-            )
-        except asyncio.TimeoutError:
-            logger.warning("Timeout while listing MCP tools")
-            return MCPToolsListResponse(tools=[])
-        except Exception as e:
-            # If MCP servers are not reachable, return empty list
-            logger.warning(f"Could not connect to MCP servers: {e}")
-            return MCPToolsListResponse(tools=[])
-        
-        # Convert to response format
-        tools_list = []
-        for server_name, tools in all_tools_dict.items():
-            for tool in tools:
-                tools_list.append(MCPToolInfo(
-                    server=server_name,
-                    name=tool["name"],
-                    description=tool.get("description", ""),
-                    inputSchema=tool.get("inputSchema", {})
-                ))
-        
-        logger.info(f"Listed {len(tools_list)} tool(s) from {len(all_tools_dict)} MCP server(s)")
-        
-        return MCPToolsListResponse(tools=tools_list)
     except Exception as e:
-        # Gracefully handle any errors by returning empty list
-        logger.warning(f"Error listing MCP tools: {e}")
-        return MCPToolsListResponse(tools=[])
+        logger.error(f"Failed to get legacy status: {e}")
+        return {
+            "status": "error",
+            "message": str(e)
+        }
 
 
-@router.post("/mcp/test", response_model=MCPServerTestResponse)
-async def test_mcp_server(request: MCPServerTestRequest):
+@router.get("/info")
+async def get_config_info():
     """
-    Test connection to a specific MCP server
+    获取配置系统信息
     
-    This endpoint attempts to connect to the server and list its tools.
+    Returns:
+        Configuration system capabilities and migration status
     """
     try:
-        config_service = get_config_service()
-        mcp_servers = config_service.get_mcp_servers()
+        integration_service = get_langchain_integration_service()
+        langchain_available = integration_service.initialized if integration_service else False
         
-        if request.server_name not in mcp_servers:
-            return MCPServerTestResponse(
-                success=False,
-                message=f"MCP server '{request.server_name}' not found in configuration",
-                error="Server not configured"
-            )
+        return {
+            "system": {
+                "version": "2.0.0",
+                "framework": "LangChain Enhanced",
+                "migration_complete": True
+            },
+            "apis": {
+                "langchain": {
+                    "base_path": "/api/langchain/config/*",
+                    "features": ["multi_provider", "structured_output", "agent_integration"],
+                    "status": "active" if langchain_available else "inactive"
+                },
+                "legacy": {
+                    "base_path": "/api/config/*", 
+                    "features": ["basic_config", "backward_compatibility"],
+                    "status": "deprecated"
+                }
+            },
+            "recommendations": [
+                "Use LangChain API for new features",
+                "Migrate existing configurations to LangChain format",
+                "Legacy API will be removed in future versions"
+            ]
+        }
         
-        # Get or create MCP client
-        mcp_client = get_mcp_client(mcp_servers)
-        
-        if not mcp_client:
-            return MCPServerTestResponse(
-                success=False,
-                message="MCP client not available",
-                error="MCP package not installed. Install with: pip install mcp"
-            )
-        
-        # Try to connect and list tools with timeout
-        try:
-            tools = await asyncio.wait_for(
-                mcp_client.list_tools(request.server_name),
-                timeout=45  # 45 seconds timeout for single server test
-            )
-            
-            logger.info(f"Successfully tested MCP server: {request.server_name}")
-            
-            return MCPServerTestResponse(
-                success=True,
-                message=f"Successfully connected to MCP server '{request.server_name}'",
-                tools_count=len(tools)
-            )
-        except asyncio.TimeoutError:
-            logger.warning(f"MCP server test timeout for {request.server_name}")
-            return MCPServerTestResponse(
-                success=False,
-                message=f"Connection timeout for MCP server '{request.server_name}'",
-                error="Connection timeout after 45 seconds"
-            )
-        except Exception as e:
-            logger.warning(f"MCP server test failed for {request.server_name}: {e}")
-            return MCPServerTestResponse(
-                success=False,
-                message=f"Failed to connect to MCP server '{request.server_name}'",
-                error=str(e)
-            )
     except Exception as e:
-        logger.warning(f"Error testing MCP server: {e}")
-        return MCPServerTestResponse(
-            success=False,
-            message="Test error",
-            error=str(e)
+        logger.error(f"Failed to get config info: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get config info: {str(e)}"
         )

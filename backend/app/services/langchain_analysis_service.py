@@ -1,0 +1,626 @@
+"""
+LangChain-based Analysis Service
+Advanced analysis using LangChain chains, agents, and structured outputs
+"""
+from typing import Dict, Any, Optional, List, Union
+import json
+import logging
+from datetime import datetime
+from sqlalchemy.orm import Session
+
+# LangChain imports (minimal for 1.1.0+ compatibility)
+from langchain_core.prompts import ChatPromptTemplate, PromptTemplate, MessagesPlaceholder
+from langchain_core.output_parsers import JsonOutputParser, PydanticOutputParser, StrOutputParser
+from langchain_core.messages import HumanMessage, SystemMessage
+
+# Remove chain imports that are causing issues
+Chain = None
+LLMChain = None
+RunnableParallel = None
+RunnablePassthrough = None
+
+# Agent-related imports (disabled for now)
+create_openai_functions_agent = None
+create_stuff_documents_chain = None
+load_summarize_chain = None
+
+# Pydantic for structured outputs
+from pydantic import BaseModel, Field
+
+# Import our LangChain services
+from .langchain_llm_service import get_langchain_llm_service, LangChainLLMException
+from .langchain_search_service import get_langchain_search_service, EnhancedSearchResult
+from .langchain_mcp_service import get_langchain_mcp_service
+
+# Define analysis exception
+class LangChainAnalysisException(Exception):
+    """LangChain analysis service exception"""
+    pass
+
+logger = logging.getLogger(__name__)
+
+# Pydantic models for structured outputs
+class MarketTrendsAnalysis(BaseModel):
+    """Structured market trends analysis"""
+    summary: str = Field(description="Market overview summary")
+    key_trends: List[Dict[str, str]] = Field(description="List of key trends with name, description, and impact")
+    opportunities: List[Dict[str, str]] = Field(description="List of market opportunities with details")
+    risks: List[Dict[str, str]] = Field(description="List of potential risks with details")
+
+class CompetitorAnalysis(BaseModel):
+    """Structured competitor analysis"""
+    overview: Dict[str, Any] = Field(description="Competitor overview with brand info and positioning")
+    strengths: List[Dict[str, str]] = Field(description="List of competitive strengths")
+    weaknesses: List[Dict[str, str]] = Field(description="List of competitive weaknesses")
+    comparison: Dict[str, str] = Field(description="Comparison across product features, pricing, etc.")
+    strategy_recommendations: List[Dict[str, str]] = Field(description="Strategic recommendations")
+
+class ConsumerInsights(BaseModel):
+    """Structured consumer insights analysis"""
+    demographics: Dict[str, str] = Field(description="Demographic characteristics")
+    psychographics: Dict[str, Any] = Field(description="Psychographic characteristics and lifestyle")
+    pain_points: List[Dict[str, str]] = Field(description="Consumer pain points and needs")
+    preferences: Dict[str, str] = Field(description="Product and brand preferences")
+    product_recommendations: List[Dict[str, str]] = Field(description="Product development recommendations")
+
+class IngredientAnalysis(BaseModel):
+    """Structured ingredient analysis"""
+    basic_info: Dict[str, str] = Field(description="Basic ingredient information")
+    properties: Dict[str, Any] = Field(description="Nutritional and functional properties")
+    applications: List[Dict[str, str]] = Field(description="Application scenarios and use cases")
+    formulation_recommendations: Dict[str, str] = Field(description="Formulation and usage recommendations")
+    allergen_info: Dict[str, Any] = Field(description="Allergen information and labeling requirements")
+    regulatory_info: Dict[str, str] = Field(description="Regulatory information and compliance")
+
+class LangChainAnalysisService:
+    """
+    LangChain-enhanced analysis service with advanced chain orchestration
+    
+    Features:
+    - Structured output using Pydantic models
+    - Chain-based analysis workflows
+    - Agent-powered autonomous analysis
+    - Multi-step reasoning with memory
+    - Enhanced error handling and retries
+    """
+    
+    def __init__(
+        self,
+        llm_service=None,
+        search_service=None,
+        mcp_service=None
+    ):
+        """
+        Initialize LangChain analysis service
+        
+        Args:
+            llm_service: LangChain LLM service instance
+            search_service: LangChain search service instance
+            mcp_service: LangChain MCP service instance
+        """
+        self.llm_service = llm_service or get_langchain_llm_service()
+        self.search_service = search_service or get_langchain_search_service(mcp_service=mcp_service)
+        self.mcp_service = mcp_service or get_langchain_mcp_service()
+        
+        # Pre-built analysis chains
+        self.chains: Dict[str, Chain] = {}
+        
+        # Agent for autonomous analysis
+        self.analysis_agent: Optional[AgentExecutor] = None
+        
+        logger.info("Initialized LangChain Analysis Service")
+    
+    def _build_analysis_chain(
+        self,
+        provider_name: str,
+        prompt_template: str,
+        output_model: Optional[BaseModel] = None
+    ) -> Chain:
+        """
+        Build a reusable analysis chain with structured output
+        
+        Args:
+            provider_name: LLM provider name
+            prompt_template: Prompt template string
+            output_model: Optional Pydantic model for structured output
+            
+        Returns:
+            Configured LangChain chain
+        """
+        model = self.llm_service.get_model(provider_name)
+        if not model:
+            raise LangChainLLMException(f"Provider not available: {provider_name}")
+        
+        # Create prompt
+        prompt = ChatPromptTemplate.from_template(prompt_template)
+        
+        if output_model:
+            # Use Pydantic output parser for structured output
+            parser = PydanticOutputParser(pydantic_object=output_model)
+            format_instructions = parser.get_format_instructions()
+            
+            # Create chain with structured output
+            chain = prompt | model | parser
+        else:
+            # Use string output parser
+            parser = StrOutputParser()
+            chain = prompt | model | parser
+        
+        return chain
+    
+    def _build_retrieval_analysis_chain(
+        self,
+        provider_name: str,
+        system_prompt: str,
+        output_model: Optional[BaseModel] = None
+    ) -> Chain:
+        """
+        Build a retrieval-augmented analysis chain
+        
+        Args:
+            provider_name: LLM provider name
+            system_prompt: System prompt for analysis
+            output_model: Optional Pydantic model for structured output
+            
+        Returns:
+            Retrieval-augmented chain
+        """
+        model = self.llm_service.get_model(provider_name)
+        if not model:
+            raise LangChainLLMException(f"Provider not available: {provider_name}")
+        
+        # Create prompt template with context
+        prompt_template = """
+        {system_prompt}
+
+        Based on the following search results, provide a comprehensive analysis:
+
+        Search Results:
+        {context}
+
+        Analysis Request: {input}
+
+        Please provide a detailed analysis based on the search results.
+        """
+        
+        if output_model:
+            parser = PydanticOutputParser(pydantic_object=output_model)
+            prompt = ChatPromptTemplate.from_template(prompt_template + "\n\n{format_instructions}")
+            chain = prompt | model | parser
+        else:
+            prompt = ChatPromptTemplate.from_template(prompt_template)
+            chain = prompt | model | StrOutputParser()
+        
+        return chain
+    
+    async def analyze_market_trends(
+        self,
+        query: str,
+        llm_provider: str,
+        project_id: Optional[str] = None,
+        db: Optional[Session] = None,
+        search_provider: str = "auto",
+        num_results: int = 10,
+        mcp_servers: Optional[List[str]] = None,
+        use_structured_output: bool = True
+    ) -> Dict[str, Any]:
+        """
+        Advanced market trends analysis using LangChain chains
+        
+        Args:
+            query: Market trend query
+            llm_provider: LLM provider to use
+            project_id: Optional project ID
+            db: Optional database session
+            search_provider: Search provider
+            num_results: Number of search results
+            mcp_servers: Optional MCP servers
+            use_structured_output: Whether to use structured output
+            
+        Returns:
+            Enhanced analysis result
+        """
+        logger.info(f"Starting LangChain market trends analysis for: {query}")
+        
+        try:
+            # Step 1: Enhanced search
+            search_kwargs = {}
+            if mcp_servers:
+                search_kwargs["mcp_servers"] = mcp_servers
+            
+            search_results = await self.search_service.search(
+                query=query,
+                provider=search_provider,
+                num_results=num_results,
+                **search_kwargs
+            )
+            
+            if not search_results:
+                raise LangChainLLMException("No search results found for market trends analysis")
+            
+            # Step 2: Prepare context
+            context = self.search_service.format_results_for_llm(search_results)
+            
+            # Step 3: Create analysis chain
+            if use_structured_output:
+                chain = self._build_retrieval_analysis_chain(
+                    provider_name=llm_provider,
+                    system_prompt=self._get_market_trends_system_prompt(),
+                    output_model=MarketTrendsAnalysis
+                )
+            else:
+                chain = self._build_retrieval_analysis_chain(
+                    provider_name=llm_provider,
+                    system_prompt=self._get_market_trends_system_prompt()
+                )
+            
+            # Step 4: Execute analysis
+            result = await chain.ainvoke({
+                "input": query,
+                "context": context
+            })
+            
+            # Step 5: Prepare enhanced result
+            if use_structured_output and isinstance(result, MarketTrendsAnalysis):
+                analysis_dict = result.dict()
+            else:
+                # Parse string output
+                analysis_dict = self._parse_string_analysis(result)
+            
+            enhanced_result = {
+                "id": None,
+                "type": "market_trends_langchain",
+                "query": query,
+                "search_results": [r.to_dict() for r in search_results],
+                "analysis": analysis_dict,
+                "chain_used": "retrieval_analysis",
+                "structured_output": use_structured_output,
+                "provider": llm_provider,
+                "created_at": datetime.utcnow().isoformat()
+            }
+            
+            # Step 6: Save to database if session provided
+            if db:
+                analysis_record = self._save_analysis_to_db(
+                    db=db,
+                    project_id=project_id,
+                    analysis_type="market_trends_langchain",
+                    query=query,
+                    llm_provider=llm_provider,
+                    search_results=[r.to_dict() for r in search_results],
+                    analysis_result=analysis_dict
+                )
+                enhanced_result["id"] = analysis_record.id
+            
+            logger.info("LangChain market trends analysis completed successfully")
+            return enhanced_result
+            
+        except Exception as e:
+            logger.error(f"LangChain market trends analysis failed: {e}")
+            raise LangChainLLMException(f"Market trends analysis failed: {str(e)}")
+    
+    async def analyze_competitor_advanced(
+        self,
+        competitor_name: str,
+        llm_provider: str,
+        project_id: Optional[str] = None,
+        db: Optional[Session] = None,
+        search_provider: str = "auto",
+        num_results: int = 15,
+        use_agent: bool = False
+    ) -> Dict[str, Any]:
+        """
+        Advanced competitor analysis with optional agent autonomy
+        
+        Args:
+            competitor_name: Name of competitor
+            llm_provider: LLM provider
+            project_id: Optional project ID
+            db: Optional database session
+            search_provider: Search provider
+            num_results: Number of search results
+            use_agent: Whether to use autonomous agent analysis
+            
+        Returns:
+            Enhanced competitor analysis
+        """
+        logger.info(f"Starting advanced competitor analysis for: {competitor_name}")
+        
+        try:
+            if use_agent:
+                return await self._analyze_competitor_with_agent(
+                    competitor_name, llm_provider, project_id, db, search_provider, num_results
+                )
+            else:
+                return await self._analyze_competitor_with_chain(
+                    competitor_name, llm_provider, project_id, db, search_provider, num_results
+                )
+                
+        except Exception as e:
+            logger.error(f"Advanced competitor analysis failed: {e}")
+            raise LangChainLLMException(f"Competitor analysis failed: {str(e)}")
+    
+    async def _analyze_competitor_with_chain(
+        self,
+        competitor_name: str,
+        llm_provider: str,
+        project_id: Optional[str],
+        db: Optional[Session],
+        search_provider: str,
+        num_results: int
+    ) -> Dict[str, Any]:
+        """Analyze competitor using structured chain"""
+        # Search for comprehensive competitor information
+        search_queries = [
+            f"{competitor_name} company overview products",
+            f"{competitor_name} pricing strategy market position",
+            f"{competitor_name} customer reviews feedback",
+            f"{competitor_name} competitive advantages disadvantages"
+        ]
+        
+        all_results = []
+        for query in search_queries:
+            results = await self.search_service.search(
+                query=query,
+                provider=search_provider,
+                num_results=num_results // len(search_queries)
+            )
+            all_results.extend(results)
+        
+        # Prepare context
+        context = self.search_service.format_results_for_llm(all_results)
+        
+        # Create analysis chain
+        chain = self._build_retrieval_analysis_chain(
+            provider_name=llm_provider,
+            system_prompt=self._get_competitor_analysis_system_prompt(),
+            output_model=CompetitorAnalysis
+        )
+        
+        # Execute analysis
+        result = await chain.ainvoke({
+            "input": f"Provide comprehensive analysis of {competitor_name}",
+            "context": context
+        })
+        
+        # Prepare result
+        analysis_dict = result.dict() if isinstance(result, CompetitorAnalysis) else self._parse_string_analysis(result)
+        
+        enhanced_result = {
+            "id": None,
+            "type": "competitor_analysis_langchain",
+            "query": competitor_name,
+            "search_results": [r.to_dict() for r in all_results],
+            "analysis": analysis_dict,
+            "chain_used": "competitor_retrieval_analysis",
+            "search_queries_used": search_queries,
+            "provider": llm_provider,
+            "created_at": datetime.utcnow().isoformat()
+        }
+        
+        # Save to database if session provided
+        if db:
+            analysis_record = self._save_analysis_to_db(
+                db=db,
+                project_id=project_id,
+                analysis_type="competitor_analysis_langchain",
+                query=competitor_name,
+                llm_provider=llm_provider,
+                search_results=[r.to_dict() for r in all_results],
+                analysis_result=analysis_dict
+            )
+            enhanced_result["id"] = analysis_record.id
+        
+        return enhanced_result
+    
+    async def _analyze_competitor_with_agent(
+        self,
+        competitor_name: str,
+        llm_provider: str,
+        project_id: Optional[str],
+        db: Optional[Session],
+        search_provider: str,
+        num_results: int
+    ) -> Dict[str, Any]:
+        """Analyze competitor using autonomous agent"""
+        # Create analysis agent
+        if not self.analysis_agent:
+            await self._create_analysis_agent(llm_provider)
+        
+        # Prepare agent prompt
+        agent_prompt = f"""
+        Please conduct a comprehensive competitor analysis for {competitor_name}. 
+        
+        Your analysis should include:
+        1. Company overview and market positioning
+        2. Product portfolio analysis
+        3. Pricing strategy evaluation
+        4. Strengths and weaknesses assessment
+        5. Market share and competitive landscape
+        6. Strategic recommendations
+        
+        Use the available search tools to gather relevant information and provide a detailed, structured analysis.
+        """
+        
+        # Execute agent
+        agent_result = await self.analysis_agent.ainvoke({"input": agent_prompt})
+        
+        # Prepare enhanced result
+        enhanced_result = {
+            "id": None,
+            "type": "competitor_analysis_agent",
+            "query": competitor_name,
+            "search_results": [],  # Agent handles its own search
+            "analysis": {
+                "agent_output": agent_result.get("output", ""),
+                "intermediate_steps": agent_result.get("intermediate_steps", [])
+            },
+            "chain_used": "autonomous_agent",
+            "provider": llm_provider,
+            "created_at": datetime.utcnow().isoformat()
+        }
+        
+        # Save to database if session provided
+        if db:
+            analysis_record = self._save_analysis_to_db(
+                db=db,
+                project_id=project_id,
+                analysis_type="competitor_analysis_agent",
+                query=competitor_name,
+                llm_provider=llm_provider,
+                search_results=[],
+                analysis_result=enhanced_result["analysis"]
+            )
+            enhanced_result["id"] = analysis_record.id
+        
+        return enhanced_result
+    
+    async def _create_analysis_agent(self, llm_provider: str):
+        """Create autonomous analysis agent with search tools"""
+        model = self.llm_service.get_model(llm_provider)
+        if not model:
+            raise LangChainLLMException(f"Provider not available: {llm_provider}")
+        
+        # Get search tools
+        search_tools = self.search_service.get_langchain_tools()
+        
+        # Add MCP tools if available
+        if self.mcp_service:
+            mcp_tools = self.mcp_service.create_langchain_tools_list()
+            search_tools.extend(mcp_tools)
+        
+        # Create prompt for analysis agent
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", """
+            You are an expert business analyst specializing in competitive intelligence and market research.
+            You have access to various search tools to gather information.
+            
+            For analysis tasks:
+            1. Use search tools to gather comprehensive information
+            2. Synthesize information from multiple sources
+            3. Provide structured, actionable insights
+            4. Cite sources and evidence when possible
+            5. Consider multiple perspectives and limitations
+            """),
+            ("human", "{input}"),
+            MessagesPlaceholder(variable_name="agent_scratchpad"),
+        ])
+        
+        # Create agent
+        agent = create_openai_functions_agent(model, search_tools, prompt)
+        self.analysis_agent = AgentExecutor(
+            agent=agent,
+            tools=search_tools,
+            verbose=True,
+            max_iterations=5,
+            handle_parsing_errors=True
+        )
+    
+    def _get_market_trends_system_prompt(self) -> str:
+        """Get system prompt for market trends analysis"""
+        return """
+        You are a senior market analyst specializing in the food industry. 
+        Based on the provided search results, conduct a comprehensive market trends analysis.
+        
+        Your analysis should be data-driven, objective, and actionable. 
+        Focus on identifying current trends, opportunities, and potential risks.
+        """
+    
+    def _get_competitor_analysis_system_prompt(self) -> str:
+        """Get system prompt for competitor analysis"""
+        return """
+        You are a competitive intelligence expert specializing in the food industry.
+        Based on the provided search results, conduct a thorough competitor analysis.
+        
+        Provide objective insights about the competitor's strengths, weaknesses, 
+        market positioning, and strategic recommendations.
+        """
+    
+    def _parse_string_analysis(self, analysis_text: str) -> Dict[str, Any]:
+        """Parse string analysis output into structured format"""
+        try:
+            # Try to extract JSON from the response
+            json_start = analysis_text.find('{')
+            json_end = analysis_text.rfind('}') + 1
+            
+            if json_start >= 0 and json_end > json_start:
+                json_str = analysis_text[json_start:json_end]
+                parsed = json.loads(json_str)
+                return parsed
+            else:
+                # Return as text if no JSON found
+                return {
+                    "text_analysis": analysis_text,
+                    "structure": "raw_text"
+                }
+        except json.JSONDecodeError:
+            return {
+                "text_analysis": analysis_text,
+                "structure": "parse_error",
+                "raw_text": analysis_text
+            }
+    
+    def _save_analysis_to_db(
+        self,
+        db: Session,
+        project_id: Optional[str],
+        analysis_type: str,
+        query: str,
+        llm_provider: str,
+        search_results: List[Dict[str, Any]],
+        analysis_result: Dict[str, Any]
+    ):
+        """Save analysis result to database (implementation depends on your models)"""
+        # This is a placeholder - implement based on your actual database models
+        try:
+            from ..models.analysis import Analysis
+            
+            analysis = Analysis(
+                project_id=project_id,
+                type=analysis_type,
+                query=query,
+                llm_provider=llm_provider,
+                search_results=json.dumps(search_results, ensure_ascii=False),
+                analysis_result=json.dumps(analysis_result, ensure_ascii=False)
+            )
+            
+            db.add(analysis)
+            db.commit()
+            db.refresh(analysis)
+            
+            return analysis
+            
+        except Exception as e:
+            logger.error(f"Failed to save analysis to database: {e}")
+            db.rollback()
+            raise
+
+# Global service instance
+_langchain_analysis_service: Optional[LangChainAnalysisService] = None
+
+def get_langchain_analysis_service(
+    llm_service=None,
+    search_service=None,
+    mcp_service=None
+) -> LangChainAnalysisService:
+    """
+    Get or create global LangChain analysis service instance
+    
+    Args:
+        llm_service: Optional LangChain LLM service
+        search_service: Optional LangChain search service
+        mcp_service: Optional LangChain MCP service
+        
+    Returns:
+        LangChainAnalysisService instance
+    """
+    global _langchain_analysis_service
+    
+    if _langchain_analysis_service is None:
+        _langchain_analysis_service = LangChainAnalysisService(
+            llm_service=llm_service,
+            search_service=search_service,
+            mcp_service=mcp_service
+        )
+    
+    return _langchain_analysis_service

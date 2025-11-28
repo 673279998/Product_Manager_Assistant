@@ -12,6 +12,11 @@ from ..schemas.project import ProjectCreate, ProjectUpdate
 logger = logging.getLogger(__name__)
 
 
+class ProjectException(Exception):
+    """Project service exception"""
+    pass
+
+
 class ProjectService:
     """Service class for project management operations"""
     

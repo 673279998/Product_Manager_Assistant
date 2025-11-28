@@ -5,7 +5,7 @@ from typing import Optional, List
 from sqlalchemy.orm import Session
 from ..models.document import Document
 from ..schemas.document import DocumentGenerateRequest, DocumentTemplateInfo
-from .llm_service import LLMService
+from .langchain_llm_service import LangChainLLMService
 import os
 import markdown
 from datetime import datetime
@@ -88,7 +88,7 @@ class DocumentService:
         }
     }
     
-    def __init__(self, db: Session, llm_service: LLMService):
+    def __init__(self, db: Session, llm_service: LangChainLLMService):
         self.db = db
         self.llm_service = llm_service
     

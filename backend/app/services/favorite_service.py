@@ -14,6 +14,11 @@ from ..schemas.favorite import (
 logger = logging.getLogger(__name__)
 
 
+class FavoriteException(Exception):
+    """Favorite service exception"""
+    pass
+
+
 class FavoriteService:
     """Service for managing favorites and favorite folders"""
     

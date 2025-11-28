@@ -1,18 +1,50 @@
+# Core Framework
 fastapi
 uvicorn[standard]
 sqlalchemy
 pydantic
 pydantic-settings
+
+# LangChain Core and Integrations
+langchain
+langchain-core
+langchain-openai
+langchain-anthropic
+langchain-community
+langchain-mcp-adapters
+
+# Cryptography and Security
 cffi
 cryptography
+
+# Original LLM SDKs (kept for compatibility during transition)
 openai
 anthropic
+
+# MCP Integration
 mcp[cli]
+
+# Search and Web Integration
 python-multipart
 aiofiles
+serpapi
+tavily-python
+duckduckgo-search  # For built-in search
+wikipedia  # For Wikipedia search
+
+# Document Processing
 python-docx
 reportlab
 markdown
+
+# Utility Libraries
 tenacity
-serpapi
-tavily
+requests
+aiohttp
+
+# Data Processing
+numpy
+pandas
+
+# Logging and Monitoring
+structlog

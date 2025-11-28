@@ -19,6 +19,11 @@ from ..schemas.export_import import (
 )
 
 
+class ExportImportException(Exception):
+    """Export/Import service exception"""
+    pass
+
+
 class ExportImportService:
     """Service for exporting and importing project data"""
     

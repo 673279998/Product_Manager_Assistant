@@ -8,7 +8,7 @@ import logging
 from datetime import datetime
 from sqlalchemy.orm import Session
 
-from .llm_service import LLMService, LLMAPIException
+from .langchain_llm_service import LangChainLLMService
 from ..models.innovation import Innovation
 
 
@@ -30,7 +30,7 @@ class InnovationService:
     - Constraints and requirements
     """
     
-    def __init__(self, llm_service: LLMService):
+    def __init__(self, llm_service: LangChainLLMService):
         """
         Initialize innovation service
         
@@ -124,7 +124,7 @@ class InnovationService:
             
             return result
             
-        except LLMAPIException as e:
+        except LangChainLLMService.LangChainLLMException as e:
             logger.error(f"LLM generation failed: {e}")
             raise InnovationException(f"AI生成失败: {str(e)}")
         except Exception as e:

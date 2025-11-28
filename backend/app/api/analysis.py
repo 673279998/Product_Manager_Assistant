@@ -1,11 +1,12 @@
 """
-Analysis API endpoints
+Analysis API endpoints - LangChain Enhanced
 """
 from fastapi import APIRouter, HTTPException, status, Depends
 from sqlalchemy.orm import Session
 import logging
 import asyncio
 import json
+from typing import Optional
 
 from ..schemas.analysis import (
     MarketTrendsRequest,
@@ -15,16 +16,9 @@ from ..schemas.analysis import (
     AnalysisResponse,
 )
 from ..schemas.history import HistoryCreate
-from ..services import (
-    AnalysisService,
-    AnalysisException,
-    LLMService,
-    LLMAPIException,
-    SearchService,
-    get_search_service,
-    get_config_service,
-    get_mcp_client,
-)
+from ..services.langchain_analysis_service import LangChainAnalysisService
+from ..services.langchain_integration_service import get_langchain_integration_service
+from ..services.langchain_search_service import get_langchain_search_service
 from ..services.history_service import HistoryService
 from ..models import get_db
 
@@ -32,65 +26,81 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/analysis", tags=["analysis"])
 
-
 # Timeout for analysis operations (90 seconds as per requirements)
 ANALYSIS_TIMEOUT = 90
 
 
-def _get_analysis_service() -> AnalysisService:
+def _get_langchain_analysis_service() -> LangChainAnalysisService:
     """
-    Get or create analysis service with LLM and Search services
+    Get or create LangChain analysis service
     
     Returns:
-        AnalysisService instance
+        LangChainAnalysisService instance
         
     Raises:
         HTTPException: If services cannot be initialized
     """
     try:
-        # Get configuration
-        config_service = get_config_service()
-        llm_providers = config_service.get_llm_providers()
-        search_providers = config_service.get_search_providers()
-        mcp_servers = config_service.get_mcp_servers()
+        integration_service = get_langchain_integration_service()
         
-        # Check if at least one LLM provider is configured
-        if not llm_providers:
+        if not integration_service.initialized:
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="No LLM providers configured. Please configure at least one LLM provider in settings."
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="LangChain services not initialized"
             )
         
-        # Initialize LLM service
-        llm_service = LLMService(llm_providers)
+        return integration_service.analysis_service
         
-        # Initialize Search service
-        serpapi_key = search_providers.get("serpapi", {}).get("api_key") if search_providers.get("serpapi", {}).get("enabled") else None
-        tavily_key = search_providers.get("tavily", {}).get("api_key") if search_providers.get("tavily", {}).get("enabled") else None
-        mcp_client = get_mcp_client(mcp_servers) if mcp_servers else None
-        
-        search_service = get_search_service(
-            serpapi_key=serpapi_key,
-            tavily_key=tavily_key,
-            mcp_client=mcp_client
-        )
-        
-        # Create analysis service
-        analysis_service = AnalysisService(
-            llm_service=llm_service,
-            search_service=search_service
-        )
-        
-        return analysis_service
-        
-    except HTTPException:
-        raise
     except Exception as e:
-        logger.error(f"Failed to initialize analysis service: {e}")
+        logger.error(f"Failed to initialize LangChain analysis service: {e}")
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to initialize analysis service: {str(e)}"
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Service initialization failed: {str(e)}"
         )
+
+
+def _get_search_service():
+    """
+    Get or create LangChain enhanced search service
+    """
+    try:
+        integration_service = get_langchain_integration_service()
+        return integration_service.search_service
+    except Exception as e:
+        logger.error(f"Failed to get LangChain search service: {e}")
+        # Fallback to basic search service
+        return get_langchain_search_service()
+
+
+async def _save_history(
+    db: Session,
+    user_id: str,
+    analysis_type: str,
+    request_data: dict,
+    response_data: dict
+):
+    """
+    Save analysis request and response to history
+    
+    Args:
+        db: Database session
+        user_id: User identifier
+        analysis_type: Type of analysis performed
+        request_data: Request parameters
+        response_data: Analysis results
+    """
+    try:
+        history_service = HistoryService(db)
+        history_record = HistoryCreate(
+            user_id=user_id,
+            analysis_type=analysis_type,
+            request_data=json.dumps(request_data, ensure_ascii=False),
+            response_data=json.dumps(response_data, ensure_ascii=False)
+        )
+        history_service.create_history(history_record)
+    except Exception as e:
+        logger.error(f"Failed to save history: {e}")
+        # Don't fail the analysis if history saving fails
 
 
 @router.post("/market-trends", response_model=AnalysisResponse)
@@ -99,190 +109,119 @@ async def analyze_market_trends(
     db: Session = Depends(get_db)
 ):
     """
-    分析市场趋势
+    分析市场趋势 - LangChain Enhanced
     
-    基于搜索结果和LLM分析，生成市场趋势报告，包含：
+    基于搜索结果和LangChain分析，生成市场趋势报告，包含：
     - 市场概况总结
     - 关键趋势
     - 市场机会
-    - 潜在风险
-    
-    Args:
-        request: 市场趋势分析请求
-        db: 数据库会话
-        
-    Returns:
-        分析结果，包含搜索结果和结构化分析
-        
-    Raises:
-        HTTPException: 如果分析失败或超时
+    - 消费者洞察
     """
     try:
-        logger.info(f"Market trends analysis request: {request.query}")
+        analysis_service = _get_langchain_analysis_service()
         
-        # Get analysis service
-        analysis_service = _get_analysis_service()
+        # Convert request to dict for history saving
+        request_data = request.dict()
         
-        # Perform analysis with timeout
-        try:
-            result = await asyncio.wait_for(
-                analysis_service.analyze_market_trends(
-                    query=request.query,
-                    llm_provider=request.llm_provider,
-                    project_id=request.project_id,
-                    db=db,
-                    search_provider=request.search_provider,
-                    num_results=request.num_results,
-                    mcp_servers=request.mcp_servers
-                ),
-                timeout=ANALYSIS_TIMEOUT
-            )
-            
-            logger.info(f"Market trends analysis completed for query: {request.query}")
-            
-            # Record history
-            try:
-                history_service = HistoryService(db)
-                history_service.create_history_record(HistoryCreate(
-                    action_type="market_trends",
-                    query=request.query,
-                    result_id=result.get("id"),
-                    result_data=json.dumps(result, ensure_ascii=False)
-                ))
-            except Exception as e:
-                logger.warning(f"Failed to record history: {e}")
-            
-            return AnalysisResponse(**result)
-            
-        except asyncio.TimeoutError:
-            logger.error(f"Market trends analysis timed out for query: {request.query}")
-            raise HTTPException(
-                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
-                detail=f"Analysis timed out after {ANALYSIS_TIMEOUT} seconds. Please try again with a more specific query."
-            )
-    
-    except HTTPException:
-        raise
-    except AnalysisException as e:
-        logger.error(f"Analysis error: {e}")
-        # If the error is about search, provide more detailed guidance
-        if "No MCP search tools available" in str(e):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"搜索失败: {str(e)}. 请安装SearXNG MCP服务器: pip install iflow-mcp_searxng-simple-mcp"
-            )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
+        # Perform market trends analysis using LangChain
+        result = await asyncio.wait_for(
+            analysis_service.analyze_market_trends(
+                product_category=request.product_category,
+                target_market=request.target_market,
+                analysis_depth=request.analysis_depth,
+                focus_areas=request.focus_areas
+            ),
+            timeout=ANALYSIS_TIMEOUT
         )
-    except LLMAPIException as e:
-        logger.error(f"LLM API error: {e}")
+        
+        # Save to history
+        await _save_history(
+            db=db,
+            user_id=getattr(request, 'user_id', 'anonymous'),
+            analysis_type="market_trends",
+            request_data=request_data,
+            response_data=result.dict()
+        )
+        
+        # Convert to response format
+        return AnalysisResponse(
+            success=True,
+            analysis_type="market_trends",
+            result=result.dict(),
+            insights=result.insights,
+            confidence_score=result.confidence_score,
+            data_sources=result.data_sources
+        )
+        
+    except asyncio.TimeoutError:
         raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"LLM API error: {str(e)}"
+            status_code=status.HTTP_408_REQUEST_TIMEOUT,
+            detail="Analysis timed out. Please try again."
         )
     except Exception as e:
-        logger.error(f"Unexpected error in market trends analysis: {e}")
+        logger.error(f"Market trends analysis failed: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Analysis failed: {str(e)}"
+            detail=f"Market trends analysis failed: {str(e)}"
         )
 
 
-@router.post("/competitor", response_model=AnalysisResponse)
-async def analyze_competitor(
+@router.post("/competitor-analysis", response_model=AnalysisResponse)
+async def analyze_competitors(
     request: CompetitorAnalysisRequest,
     db: Session = Depends(get_db)
 ):
     """
-    分析竞品
+    竞争对手分析 - LangChain Enhanced
     
-    基于搜索结果和LLM分析，生成竞品分析报告，包含：
-    - 竞品概况
-    - 竞争优势
-    - 竞争劣势
-    - 对比分析
-    - 竞争策略建议
-    
-    Args:
-        request: 竞品分析请求
-        db: 数据库会话
-        
-    Returns:
-        分析结果，包含搜索结果和结构化分析
-        
-    Raises:
-        HTTPException: 如果分析失败或超时
+    分析指定竞争对手的产品、市场策略、优势劣势等
     """
     try:
-        logger.info(f"Competitor analysis request: {request.competitor_name}")
+        analysis_service = _get_langchain_analysis_service()
         
-        # Get analysis service
-        analysis_service = _get_analysis_service()
+        # Convert request to dict for history saving
+        request_data = request.dict()
         
-        # Perform analysis with timeout
-        try:
-            result = await asyncio.wait_for(
-                analysis_service.analyze_competitor(
-                    competitor_name=request.competitor_name,
-                    llm_provider=request.llm_provider,
-                    project_id=request.project_id,
-                    db=db,
-                    search_provider=request.search_provider,
-                    num_results=request.num_results,
-                    mcp_servers=request.mcp_servers
-                ),
-                timeout=ANALYSIS_TIMEOUT
-            )
-            
-            logger.info(f"Competitor analysis completed for: {request.competitor_name}")
-            
-            # Record history
-            try:
-                history_service = HistoryService(db)
-                history_service.create_history_record(HistoryCreate(
-                    action_type="competitor",
-                    query=request.competitor_name,
-                    result_id=result.get("id"),
-                    result_data=json.dumps(result, ensure_ascii=False)
-                ))
-            except Exception as e:
-                logger.warning(f"Failed to record history: {e}")
-            
-            return AnalysisResponse(**result)
-            
-        except asyncio.TimeoutError:
-            logger.error(f"Competitor analysis timed out for: {request.competitor_name}")
-            raise HTTPException(
-                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
-                detail=f"Analysis timed out after {ANALYSIS_TIMEOUT} seconds. Please try again."
-            )
-    
-    except HTTPException:
-        raise
-    except AnalysisException as e:
-        logger.error(f"Analysis error: {e}")
-        # If the error is about search, provide more detailed guidance
-        if "No MCP search tools available" in str(e):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"搜索失败: {str(e)}. 请安装SearXNG MCP服务器: pip install iflow-mcp_searxng-simple-mcp"
-            )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
+        # Perform competitor analysis using LangChain
+        result = await asyncio.wait_for(
+            analysis_service.analyze_competitors(
+                competitors=request.competitors,
+                product_category=request.product_category,
+                analysis_areas=request.analysis_areas,
+                competitive_landscape=request.competitive_landscape
+            ),
+            timeout=ANALYSIS_TIMEOUT
         )
-    except LLMAPIException as e:
-        logger.error(f"LLM API error: {e}")
+        
+        # Save to history
+        await _save_history(
+            db=db,
+            user_id=getattr(request, 'user_id', 'anonymous'),
+            analysis_type="competitor_analysis",
+            request_data=request_data,
+            response_data=result.dict()
+        )
+        
+        # Convert to response format
+        return AnalysisResponse(
+            success=True,
+            analysis_type="competitor_analysis",
+            result=result.dict(),
+            insights=result.insights,
+            confidence_score=result.confidence_score,
+            data_sources=result.data_sources
+        )
+        
+    except asyncio.TimeoutError:
         raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"LLM API error: {str(e)}"
+            status_code=status.HTTP_408_REQUEST_TIMEOUT,
+            detail="Analysis timed out. Please try again."
         )
     except Exception as e:
-        logger.error(f"Unexpected error in competitor analysis: {e}")
+        logger.error(f"Competitor analysis failed: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Analysis failed: {str(e)}"
+            detail=f"Competitor analysis failed: {str(e)}"
         )
 
 
@@ -292,190 +231,204 @@ async def analyze_consumer_insights(
     db: Session = Depends(get_db)
 ):
     """
-    分析消费者洞察
+    消费者洞察分析 - LangChain Enhanced
     
-    基于搜索结果和LLM分析，生成消费者洞察报告，包含：
-    - 人口统计特征
-    - 心理特征与生活方式
-    - 痛点与需求
-    - 产品偏好
-    - 产品开发建议
-    
-    Args:
-        request: 消费者洞察分析请求
-        db: 数据库会话
-        
-    Returns:
-        分析结果，包含搜索结果和结构化分析
-        
-    Raises:
-        HTTPException: 如果分析失败或超时
+    分析目标消费群体的特征、偏好、行为模式等
     """
     try:
-        logger.info(f"Consumer insights analysis request: {request.target_audience}")
+        analysis_service = _get_langchain_analysis_service()
         
-        # Get analysis service
-        analysis_service = _get_analysis_service()
+        # Convert request to dict for history saving
+        request_data = request.dict()
         
-        # Perform analysis with timeout
-        try:
-            result = await asyncio.wait_for(
-                analysis_service.analyze_consumer_insights(
-                    target_audience=request.target_audience,
-                    llm_provider=request.llm_provider,
-                    project_id=request.project_id,
-                    db=db,
-                    search_provider=request.search_provider,
-                    num_results=request.num_results,
-                    mcp_servers=request.mcp_servers
-                ),
-                timeout=ANALYSIS_TIMEOUT
-            )
-            
-            logger.info(f"Consumer insights analysis completed for: {request.target_audience}")
-            
-            # Record history
-            try:
-                history_service = HistoryService(db)
-                history_service.create_history_record(HistoryCreate(
-                    action_type="consumer_insights",
-                    query=request.target_audience,
-                    result_id=result.get("id"),
-                    result_data=json.dumps(result, ensure_ascii=False)
-                ))
-            except Exception as e:
-                logger.warning(f"Failed to record history: {e}")
-            
-            return AnalysisResponse(**result)
-            
-        except asyncio.TimeoutError:
-            logger.error(f"Consumer insights analysis timed out for: {request.target_audience}")
-            raise HTTPException(
-                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
-                detail=f"Analysis timed out after {ANALYSIS_TIMEOUT} seconds. Please try again."
-            )
-    
-    except HTTPException:
-        raise
-    except AnalysisException as e:
-        logger.error(f"Analysis error: {e}")
-        # If the error is about search, provide more detailed guidance
-        if "No MCP search tools available" in str(e):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"搜索失败: {str(e)}. 请安装SearXNG MCP服务器: pip install iflow-mcp_searxng-simple-mcp"
-            )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
+        # Perform consumer insights analysis using LangChain
+        result = await asyncio.wait_for(
+            analysis_service.analyze_consumer_insights(
+                target_audience=request.target_audience,
+                product_category=request.product_category,
+                research_areas=request.research_areas,
+                demographic_focus=request.demographic_focus
+            ),
+            timeout=ANALYSIS_TIMEOUT
         )
-    except LLMAPIException as e:
-        logger.error(f"LLM API error: {e}")
+        
+        # Save to history
+        await _save_history(
+            db=db,
+            user_id=getattr(request, 'user_id', 'anonymous'),
+            analysis_type="consumer_insights",
+            request_data=request_data,
+            response_data=result.dict()
+        )
+        
+        # Convert to response format
+        return AnalysisResponse(
+            success=True,
+            analysis_type="consumer_insights",
+            result=result.dict(),
+            insights=result.insights,
+            confidence_score=result.confidence_score,
+            data_sources=result.data_sources
+        )
+        
+    except asyncio.TimeoutError:
         raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"LLM API error: {str(e)}"
+            status_code=status.HTTP_408_REQUEST_TIMEOUT,
+            detail="Analysis timed out. Please try again."
         )
     except Exception as e:
-        logger.error(f"Unexpected error in consumer insights analysis: {e}")
+        logger.error(f"Consumer insights analysis failed: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Analysis failed: {str(e)}"
+            detail=f"Consumer insights analysis failed: {str(e)}"
         )
 
 
-@router.post("/ingredient", response_model=AnalysisResponse)
-async def analyze_ingredient(
+@router.post("/ingredient-analysis", response_model=AnalysisResponse)
+async def analyze_ingredients(
     request: IngredientAnalysisRequest,
     db: Session = Depends(get_db)
 ):
     """
-    分析食品成分
+    成分分析 - LangChain Enhanced
     
-    基于搜索结果和LLM分析，生成成分分析报告，包含：
-    - 成分基本信息
-    - 营养与功能特性
-    - 应用场景
-    - 配方建议
-    - 过敏原信息
-    - 法规限制
-    
-    Args:
-        request: 成分分析请求
-        db: 数据库会话
-        
-    Returns:
-        分析结果，包含搜索结果和结构化分析
-        
-    Raises:
-        HTTPException: 如果分析失败或超时
+    分析产品成分的营养价值、安全性、市场趋势等
     """
     try:
-        logger.info(f"Ingredient analysis request: {request.ingredient_name}")
+        analysis_service = _get_langchain_analysis_service()
         
-        # Get analysis service
-        analysis_service = _get_analysis_service()
+        # Convert request to dict for history saving
+        request_data = request.dict()
         
-        # Perform analysis with timeout
-        try:
-            result = await asyncio.wait_for(
-                analysis_service.analyze_ingredient(
-                    ingredient_name=request.ingredient_name,
-                    llm_provider=request.llm_provider,
-                    project_id=request.project_id,
-                    db=db,
-                    search_provider=request.search_provider,
-                    num_results=request.num_results,
-                    mcp_servers=request.mcp_servers
-                ),
-                timeout=ANALYSIS_TIMEOUT
-            )
-            
-            logger.info(f"Ingredient analysis completed for: {request.ingredient_name}")
-            
-            # Record history
-            try:
-                history_service = HistoryService(db)
-                history_service.create_history_record(HistoryCreate(
-                    action_type="ingredient",
-                    query=request.ingredient_name,
-                    result_id=result.get("id"),
-                    result_data=json.dumps(result, ensure_ascii=False)
-                ))
-            except Exception as e:
-                logger.warning(f"Failed to record history: {e}")
-            
-            return AnalysisResponse(**result)
-            
-        except asyncio.TimeoutError:
-            logger.error(f"Ingredient analysis timed out for: {request.ingredient_name}")
-            raise HTTPException(
-                status_code=status.HTTP_504_GATEWAY_TIMEOUT,
-                detail=f"Analysis timed out after {ANALYSIS_TIMEOUT} seconds. Please try again."
-            )
-    
-    except HTTPException:
-        raise
-    except AnalysisException as e:
-        logger.error(f"Analysis error: {e}")
-        # If the error is about search, provide more detailed guidance
-        if "No MCP search tools available" in str(e):
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"搜索失败: {str(e)}. 请安装SearXNG MCP服务器: pip install iflow-mcp_searxng-simple-mcp"
-            )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
+        # Perform ingredient analysis using LangChain
+        result = await asyncio.wait_for(
+            analysis_service.analyze_ingredients(
+                ingredients=request.ingredients,
+                analysis_type=request.analysis_type,
+                market_context=request.market_context,
+                regulatory_framework=request.regulatory_framework
+            ),
+            timeout=ANALYSIS_TIMEOUT
         )
-    except LLMAPIException as e:
-        logger.error(f"LLM API error: {e}")
+        
+        # Save to history
+        await _save_history(
+            db=db,
+            user_id=getattr(request, 'user_id', 'anonymous'),
+            analysis_type="ingredient_analysis",
+            request_data=request_data,
+            response_data=result.dict()
+        )
+        
+        # Convert to response format
+        return AnalysisResponse(
+            success=True,
+            analysis_type="ingredient_analysis",
+            result=result.dict(),
+            insights=result.insights,
+            confidence_score=result.confidence_score,
+            data_sources=result.data_sources
+        )
+        
+    except asyncio.TimeoutError:
         raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"LLM API error: {str(e)}"
+            status_code=status.HTTP_408_REQUEST_TIMEOUT,
+            detail="Analysis timed out. Please try again."
         )
     except Exception as e:
-        logger.error(f"Unexpected error in ingredient analysis: {e}")
+        logger.error(f"Ingredient analysis failed: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Analysis failed: {str(e)}"
+            detail=f"Ingredient analysis failed: {str(e)}"
         )
+
+
+@router.get("/analysis-types")
+async def get_analysis_types():
+    """
+    获取支持的分析类型
+    
+    Returns:
+        List of available analysis types with descriptions
+    """
+    return {
+        "analysis_types": [
+            {
+                "type": "market_trends",
+                "name": "市场趋势分析",
+                "description": "分析市场概况、关键趋势、机会和消费者洞察",
+                "required_fields": ["product_category", "target_market"],
+                "optional_fields": ["analysis_depth", "focus_areas"]
+            },
+            {
+                "type": "competitor_analysis", 
+                "name": "竞争对手分析",
+                "description": "分析竞争对手的产品、策略、优势劣势",
+                "required_fields": ["competitors", "product_category"],
+                "optional_fields": ["analysis_areas", "competitive_landscape"]
+            },
+            {
+                "type": "consumer_insights",
+                "name": "消费者洞察分析", 
+                "description": "分析目标消费群体的特征、偏好、行为模式",
+                "required_fields": ["target_audience", "product_category"],
+                "optional_fields": ["research_areas", "demographic_focus"]
+            },
+            {
+                "type": "ingredient_analysis",
+                "name": "成分分析",
+                "description": "分析产品成分的营养价值、安全性、市场趋势",
+                "required_fields": ["ingredients", "analysis_type"],
+                "optional_fields": ["market_context", "regulatory_framework"]
+            }
+        ],
+        "langchain_features": [
+            "结构化输出",
+            "智能Agent分析",
+            "链式处理",
+            "多源搜索集成",
+            "自动重试和错误处理"
+        ]
+    }
+
+
+@router.get("/status")
+async def get_analysis_status():
+    """
+    获取分析服务状态
+    
+    Returns:
+        Analysis service status and capabilities
+    """
+    try:
+        integration_service = get_langchain_integration_service()
+        
+        if integration_service.initialized:
+            return {
+                "status": "active",
+                "service_type": "langchain_enhanced",
+                "features": {
+                    "structured_output": True,
+                    "agent_analysis": True,
+                    "chain_processing": True,
+                    "multi_provider_llm": True,
+                    "enhanced_search": True,
+                    "error_recovery": True
+                },
+                "available_llms": list(integration_service.llm_service.providers.keys()),
+                "search_providers": await integration_service.search_service.get_available_providers(),
+                "mcp_tools": len(integration_service.mcp_service.tools) if integration_service.mcp_service else 0
+            }
+        else:
+            return {
+                "status": "inactive",
+                "service_type": "langchain_enhanced",
+                "message": "LangChain services not initialized. Check configuration."
+            }
+            
+    except Exception as e:
+        logger.error(f"Failed to get analysis status: {e}")
+        return {
+            "status": "error",
+            "message": f"Failed to get status: {str(e)}"
+        }

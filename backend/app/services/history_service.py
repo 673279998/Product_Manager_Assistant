@@ -11,6 +11,11 @@ from ..schemas.history import HistoryCreate
 logger = logging.getLogger(__name__)
 
 
+class HistoryException(Exception):
+    """History service exception"""
+    pass
+
+
 class HistoryService:
     """Service for managing history records"""
     

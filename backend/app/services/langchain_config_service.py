@@ -1,0 +1,475 @@
+"""
+LangChain-based Configuration Service
+Enhanced configuration management for LangChain integration
+"""
+from typing import Dict, Any, Optional, List
+import json
+import logging
+from pathlib import Path
+from cryptography.fernet import Fernet
+import os
+
+# LangChain imports
+from langchain_core.callbacks import BaseCallbackHandler
+
+logger = logging.getLogger(__name__)
+
+class LangChainConfigService:
+    """
+    Enhanced configuration service for LangChain framework
+    
+    Features:
+    - Encrypted configuration storage
+    - LangChain-specific settings
+    - Provider management with automatic validation
+    - Dynamic configuration updates
+    - LangChain callback handlers configuration
+    """
+    
+    def __init__(self, config_file_path: str = "./data/config.json"):
+        """
+        Initialize LangChain configuration service
+        
+        Args:
+            config_file_path: Path to configuration file
+        """
+        self.config_file_path = Path(config_file_path)
+        self.config_file_path.parent.mkdir(parents=True, exist_ok=True)
+        
+        # Encryption key management
+        self.encryption_key = self._get_or_create_encryption_key()
+        self.cipher_suite = Fernet(self.encryption_key)
+        
+        # Load existing configuration
+        self.config = self._load_config()
+        
+        logger.info(f"Initialized LangChain config service: {config_file_path}")
+    
+    def _get_or_create_encryption_key(self) -> bytes:
+        """Get or create encryption key for configuration"""
+        key_file = self.config_file_path.parent / ".config_key"
+        
+        if key_file.exists():
+            with open(key_file, 'rb') as f:
+                return f.read()
+        else:
+            # Create new key
+            key = Fernet.generate_key()
+            with open(key_file, 'wb') as f:
+                f.write(key)
+            # Set restrictive permissions
+            os.chmod(key_file, 0o600)
+            return key
+    
+    def _load_config(self) -> Dict[str, Any]:
+        """Load configuration from encrypted file"""
+        if not self.config_file_path.exists():
+            return self._get_default_config()
+        
+        try:
+            with open(self.config_file_path, 'rb') as f:
+                encrypted_data = f.read()
+            
+            decrypted_data = self.cipher_suite.decrypt(encrypted_data)
+            config = json.loads(decrypted_data.decode('utf-8'))
+            
+            # Validate and migrate configuration
+            return self._validate_and_migrate_config(config)
+            
+        except Exception as e:
+            logger.error(f"Failed to load config: {e}")
+            logger.info("Using default configuration")
+            return self._get_default_config()
+    
+    def _validate_and_migrate_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
+        """Validate configuration and migrate from old format if needed"""
+        default_config = self._get_default_config()
+        migrated_config = default_config.copy()
+        
+        # Migrate existing LLM providers
+        if "llm_providers" in config:
+            for name, provider_config in config["llm_providers"].items():
+                if isinstance(provider_config, dict):
+                    # Ensure provider has required fields for LangChain
+                    migrated_provider = {
+                        "api_key": provider_config.get("api_key", ""),
+                        "base_url": provider_config.get("base_url", ""),
+                        "model": provider_config.get("model", ""),
+                        "api_type": provider_config.get("api_type", "openai"),
+                        "enabled": provider_config.get("enabled", True),
+                        "temperature": provider_config.get("temperature", 0.7),
+                        "max_tokens": provider_config.get("max_tokens", 2000),
+                        "timeout": provider_config.get("timeout", 60)
+                    }
+                    migrated_config["llm_providers"][name] = migrated_provider
+        
+        # Migrate search providers
+        if "search_providers" in config:
+            migrated_config["search_providers"].update(config["search_providers"])
+        
+        # Migrate MCP servers
+        if "mcp_servers" in config:
+            migrated_config["mcp_servers"].update(config["mcp_servers"])
+        
+        # Add LangChain-specific settings
+        if "langchain_settings" in config:
+            migrated_config["langchain_settings"].update(config["langchain_settings"])
+        
+        return migrated_config
+    
+    def _get_default_config(self) -> Dict[str, Any]:
+        """Get default configuration structure"""
+        return {
+            "llm_providers": {},
+            "search_providers": {
+                "serpapi": {"enabled": False, "api_key": ""},
+                "tavily": {"enabled": False, "api_key": ""},
+                "duckduckgo": {"enabled": True},
+                "wikipedia": {"enabled": True},
+                "pubmed": {"enabled": False}
+            },
+            "mcp_servers": {},
+            "langchain_settings": {
+                "enable_agents": True,
+                "enable_structured_outputs": True,
+                "enable_retrieval_qa": True,
+                "enable_memory": False,
+                "default_temperature": 0.7,
+                "default_max_tokens": 2000,
+                "max_iterations": 3,
+                "handle_parsing_errors": True,
+                "verbose_logging": False
+            },
+            "default_providers": {
+                "llm": "",
+                "search": "auto"
+            }
+        }
+    
+    def _save_config(self):
+        """Save configuration to encrypted file"""
+        try:
+            config_json = json.dumps(self.config, indent=2, ensure_ascii=False)
+            encrypted_data = self.cipher_suite.encrypt(config_json.encode('utf-8'))
+            
+            # Write to temporary file first
+            temp_file = self.config_file_path.with_suffix('.tmp')
+            with open(temp_file, 'wb') as f:
+                f.write(encrypted_data)
+            
+            # Atomic move
+            temp_file.replace(self.config_file_path)
+            
+            logger.debug("Configuration saved successfully")
+            
+        except Exception as e:
+            logger.error(f"Failed to save config: {e}")
+            raise
+    
+    def add_langchain_llm_provider(
+        self,
+        provider_name: str,
+        api_key: str,
+        base_url: str = "",
+        model: str = "",
+        api_type: str = "openai",
+        enabled: bool = True,
+        temperature: float = 0.7,
+        max_tokens: int = 2000,
+        timeout: int = 60
+    ):
+        """Add or update LangChain LLM provider"""
+        if not provider_name:
+            raise ValueError("Provider name cannot be empty")
+        
+        if not model:
+            raise ValueError("Model name cannot be empty")
+        
+        if api_type not in ["openai", "anthropic", "ollama", "openai_compatible"]:
+            raise ValueError(f"Unsupported API type: {api_type}")
+        
+        self.config["llm_providers"][provider_name] = {
+            "api_key": api_key,
+            "base_url": base_url,
+            "model": model,
+            "api_type": api_type,
+            "enabled": enabled,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "timeout": timeout
+        }
+        
+        self._save_config()
+        logger.info(f"Added LangChain LLM provider: {provider_name}")
+    
+    def get_langchain_llm_providers(self) -> Dict[str, Dict[str, Any]]:
+        """Get all LangChain LLM providers (with masked API keys)"""
+        providers = {}
+        for name, config in self.config["llm_providers"].items():
+            provider_copy = config.copy()
+            provider_copy["api_key"] = self.mask_api_key(config.get("api_key", ""))
+            providers[name] = provider_copy
+        return providers
+    
+    def get_langchain_llm_provider(self, provider_name: str) -> Optional[Dict[str, Any]]:
+        """Get specific LangChain LLM provider (with masked API key)"""
+        provider = self.config["llm_providers"].get(provider_name)
+        if provider:
+            provider_copy = provider.copy()
+            provider_copy["api_key"] = self.mask_api_key(provider.get("api_key", ""))
+            return provider_copy
+        return None
+    
+    def get_unmasked_llm_provider(self, provider_name: str) -> Optional[Dict[str, Any]]:
+        """Get LLM provider with unmasked API key (for internal use)"""
+        return self.config["llm_providers"].get(provider_name)
+    
+    def update_langchain_search_provider(
+        self,
+        provider_name: str,
+        enabled: bool,
+        api_key: str = ""
+    ):
+        """Update LangChain search provider configuration"""
+        if provider_name in ["serpapi", "tavily"]:
+            self.config["search_providers"][provider_name] = {
+                "enabled": enabled,
+                "api_key": api_key
+            }
+        elif provider_name in ["duckduckgo", "wikipedia", "pubmed"]:
+            self.config["search_providers"][provider_name] = {
+                "enabled": enabled
+            }
+        
+        self._save_config()
+        logger.info(f"Updated search provider: {provider_name}")
+    
+    def get_langchain_search_providers(self) -> Dict[str, Dict[str, Any]]:
+        """Get all search providers configuration"""
+        providers = {}
+        for name, config in self.config["search_providers"].items():
+            provider_copy = config.copy()
+            if "api_key" in provider_copy:
+                provider_copy["api_key"] = self.mask_api_key(config.get("api_key", ""))
+            providers[name] = provider_copy
+        return providers
+    
+    def add_mcp_server(
+        self,
+        server_name: str,
+        command: str,
+        args: List[str],
+        env: Optional[Dict[str, str]] = None,
+        enabled: bool = True
+    ):
+        """Add or update MCP server configuration"""
+        self.config["mcp_servers"][server_name] = {
+            "command": command,
+            "args": args,
+            "env": env or {},
+            "enabled": enabled
+        }
+        
+        self._save_config()
+        logger.info(f"Added MCP server: {server_name}")
+    
+    def get_mcp_servers(self) -> Dict[str, Dict[str, Any]]:
+        """Get all MCP server configurations"""
+        return self.config["mcp_servers"].copy()
+    
+    def update_langchain_settings(self, settings: Dict[str, Any]):
+        """Update LangChain-specific settings"""
+        self.config["langchain_settings"].update(settings)
+        self._save_config()
+        logger.info("Updated LangChain settings")
+    
+    def get_langchain_settings(self) -> Dict[str, Any]:
+        """Get LangChain settings"""
+        return self.config["langchain_settings"].copy()
+    
+    def set_default_provider(self, provider_type: str, provider_name: str):
+        """Set default provider for specific type"""
+        if provider_type not in ["llm", "search"]:
+            raise ValueError(f"Invalid provider type: {provider_type}")
+        
+        self.config["default_providers"][provider_type] = provider_name
+        self._save_config()
+        logger.info(f"Set default {provider_type} provider: {provider_name}")
+    
+    def get_default_providers(self) -> Dict[str, str]:
+        """Get default providers configuration"""
+        return self.config["default_providers"].copy()
+    
+    def get_provider_config_for_langchain(self, provider_type: str, provider_name: str = None) -> Dict[str, Any]:
+        """
+        Get provider configuration formatted for LangChain service initialization
+        
+        Args:
+            provider_type: Type of provider ("llm" or "search")
+            provider_name: Optional specific provider name
+            
+        Returns:
+            Configuration dictionary for LangChain service
+        """
+        if provider_type == "llm":
+            if provider_name:
+                if provider_name in self.config["llm_providers"]:
+                    return {provider_name: self.config["llm_providers"][provider_name]}
+                else:
+                    return {}
+            else:
+                # Return all enabled LLM providers
+                return {
+                    name: config
+                    for name, config in self.config["llm_providers"].items()
+                    if config.get("enabled", True)
+                }
+        
+        elif provider_type == "search":
+            search_config = {}
+            
+            # Traditional search providers
+            if self.config["search_providers"].get("serpapi", {}).get("enabled"):
+                search_config["serpapi_key"] = self.config["search_providers"]["serpapi"]["api_key"]
+            
+            if self.config["search_providers"].get("tavily", {}).get("enabled"):
+                search_config["tavily_key"] = self.config["search_providers"]["tavily"]["api_key"]
+            
+            # LangChain search tools settings
+            search_config["enable_langchain_tools"] = True
+            search_config["enabled_tools"] = [
+                name for name, config in self.config["search_providers"].items()
+                if config.get("enabled", True) and name in ["duckduckgo", "wikipedia", "pubmed"]
+            ]
+            
+            return search_config
+        
+        return {}
+    
+    def validate_provider_config(self, provider_config: Dict[str, Any]) -> List[str]:
+        """
+        Validate provider configuration and return list of errors
+        
+        Args:
+            provider_config: Provider configuration dictionary
+            
+        Returns:
+            List of validation errors
+        """
+        errors = []
+        
+        # Required fields
+        if not provider_config.get("model", ""):
+            errors.append("Model name is required")
+        
+        api_type = provider_config.get("api_type", "")
+        if not api_type:
+            errors.append("API type is required")
+        elif api_type not in ["openai", "anthropic", "ollama", "openai_compatible"]:
+            errors.append(f"Unsupported API type: {api_type}")
+        
+        # API key validation (except for Ollama)
+        if api_type != "ollama" and not provider_config.get("api_key", ""):
+            errors.append("API key is required (except for Ollama)")
+        
+        # URL validation
+        base_url = provider_config.get("base_url", "")
+        if base_url and not (base_url.startswith("http://") or base_url.startswith("https://")):
+            errors.append("Base URL must start with http:// or https://")
+        
+        return errors
+    
+    def mask_api_key(self, api_key: str) -> str:
+        """Mask API key for display purposes"""
+        if not api_key or len(api_key) < 8:
+            return api_key
+        
+        if api_key.startswith("gAAAAA"):
+            # Already encrypted
+            return "***ENCRYPTED***"
+        
+        # Show first 4 and last 4 characters
+        return f"{api_key[:4]}{'*' * (len(api_key) - 8)}{api_key[-4:]}"
+    
+    def export_config(self, include_sensitive: bool = False) -> Dict[str, Any]:
+        """
+        Export configuration (optionally with sensitive data)
+        
+        Args:
+            include_sensitive: Whether to include API keys and sensitive data
+            
+        Returns:
+            Configuration dictionary
+        """
+        export_config = self.config.copy()
+        
+        if not include_sensitive:
+            # Mask API keys
+            for provider_name, provider_config in export_config.get("llm_providers", {}).items():
+                if "api_key" in provider_config:
+                    provider_config["api_key"] = self.mask_api_key(provider_config["api_key"])
+            
+            for provider_name, provider_config in export_config.get("search_providers", {}).items():
+                if "api_key" in provider_config:
+                    provider_config["api_key"] = self.mask_api_key(provider_config["api_key"])
+        
+        return export_config
+    
+    def import_config(self, config_data: Dict[str, Any], overwrite: bool = False):
+        """
+        Import configuration data
+        
+        Args:
+            config_data: Configuration dictionary to import
+            overwrite: Whether to overwrite existing configuration
+        """
+        if overwrite:
+            self.config = self._get_default_config()
+        
+        # Import LLM providers
+        if "llm_providers" in config_data:
+            for name, provider_config in config_data["llm_providers"].items():
+                if overwrite or name not in self.config["llm_providers"]:
+                    self.config["llm_providers"][name] = provider_config
+        
+        # Import search providers
+        if "search_providers" in config_data:
+            for name, provider_config in config_data["search_providers"].items():
+                if overwrite or name not in self.config["search_providers"]:
+                    self.config["search_providers"][name] = provider_config
+        
+        # Import MCP servers
+        if "mcp_servers" in config_data:
+            for name, server_config in config_data["mcp_servers"].items():
+                if overwrite or name not in self.config["mcp_servers"]:
+                    self.config["mcp_servers"][name] = server_config
+        
+        # Import LangChain settings
+        if "langchain_settings" in config_data:
+            if overwrite:
+                self.config["langchain_settings"] = config_data["langchain_settings"]
+            else:
+                self.config["langchain_settings"].update(config_data["langchain_settings"])
+        
+        self._save_config()
+        logger.info("Configuration imported successfully")
+
+# Global configuration service instance
+_langchain_config_service: Optional[LangChainConfigService] = None
+
+def get_langchain_config_service(config_file_path: str = "./data/config.json") -> LangChainConfigService:
+    """
+    Get or create global LangChain configuration service instance
+    
+    Args:
+        config_file_path: Path to configuration file
+        
+    Returns:
+        LangChainConfigService instance
+    """
+    global _langchain_config_service
+    
+    if _langchain_config_service is None:
+        _langchain_config_service = LangChainConfigService(config_file_path)
+    
+    return _langchain_config_service

@@ -1,0 +1,513 @@
+"""
+LangChain-based LLM Service
+Unified interface for all LLM providers using LangChain framework
+"""
+from typing import Dict, Any, Optional, AsyncIterator, List
+from enum import Enum
+import logging
+from tenacity import retry, stop_after_attempt, wait_exponential
+
+# LangChain imports
+from langchain_core.language_models import BaseLanguageModel
+from langchain_core.messages import HumanMessage, SystemMessage, AIMessage
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.output_parsers import JsonOutputParser, StrOutputParser
+from langchain_core.runnables import RunnablePassthrough, RunnableParallel
+
+# LangChain provider imports
+from langchain_openai import ChatOpenAI
+from langchain_anthropic import ChatAnthropic
+from langchain_community.llms import Ollama
+
+# Custom exception
+class LangChainLLMException(Exception):
+    """Exception raised for LangChain LLM errors"""
+    pass
+
+class ProviderType(str, Enum):
+    """Supported LLM provider types"""
+    OPENAI = "openai"
+    ANTHROPIC = "anthropic"
+    OLLAMA = "ollama"
+    OPENAI_COMPATIBLE = "openai_compatible"
+
+logger = logging.getLogger(__name__)
+
+class LangChainLLMService:
+    """
+    LangChain-based LLM service providing unified interface for multiple providers
+    
+    This service replaces the original LLM service with LangChain framework,
+    providing better abstraction, tool calling support, and chain orchestration.
+    """
+    
+    def __init__(self, config: dict[str, Any]):
+        """
+        Initialize LangChain LLM service with provider configurations
+        
+        Args:
+            config: Dictionary of provider configurations
+                {
+                    "provider_name": {
+                        "api_key": "...",
+                        "base_url": "https://...",
+                        "model": "...",
+                        "api_type": "openai" | "anthropic" | "ollama" | "openai_compatible",
+                        "enabled": True/False,
+                        "temperature": 0.7,
+                        "max_tokens": 2000
+                    }
+                }
+        """
+        self.providers: Dict[str, Dict[str, Any]] = {}
+        self.models: Dict[str, BaseLanguageModel] = {}
+        self.chains: Dict[str, Any] = {}
+        
+        self._init_providers(config)
+        logger.info(f"Initialized LangChain LLM service with {len(self.models)} providers")
+    
+    def _init_providers(self, config: Dict[str, Any]):
+        """Initialize all enabled LLM providers using LangChain"""
+        for name, provider_config in config.items():
+            if provider_config.get("enabled", True):
+                try:
+                    model = self._create_langchain_model(name, provider_config)
+                    self.providers[name] = provider_config
+                    self.models[name] = model
+                    logger.info(f"Successfully initialized LangChain provider: {name}")
+                except Exception as e:
+                    logger.error(f"Failed to initialize provider {name}: {e}")
+    
+    def _create_langchain_model(self, name: str, config: Dict[str, Any]) -> BaseLanguageModel:
+        """
+        Create LangChain model instance based on provider type
+        
+        Args:
+            name: Provider name
+            config: Provider configuration
+            
+        Returns:
+            LangChain model instance
+        """
+        api_type = config.get("api_type", "openai")
+        api_key = config.get("api_key", "")
+        
+        if not api_key and api_type not in ["ollama"]:
+            raise ValueError(f"API key is required for provider {name}")
+        
+        # Check if API key is still encrypted
+        if api_key.startswith("gAAAAA"):
+            raise ValueError(f"API key for provider {name} is still encrypted")
+        
+        common_params = {
+            "temperature": config.get("temperature", 0.7),
+            "max_tokens": config.get("max_tokens", 2000),
+            "timeout": config.get("timeout", 60),
+        }
+        
+        if api_type == ProviderType.OPENAI:
+            return ChatOpenAI(
+                api_key=api_key,
+                base_url=config.get("base_url", "https://api.openai.com/v1"),
+                model=config["model"],
+                **common_params
+            )
+        
+        elif api_type == ProviderType.ANTHROPIC:
+            return ChatAnthropic(
+                api_key=api_key,
+                base_url=config.get("base_url", "https://api.anthropic.com"),
+                model=config["model"],
+                **common_params
+            )
+        
+        elif api_type == ProviderType.OLLAMA:
+            # Ollama doesn't need API key
+            return Ollama(
+                base_url=config.get("base_url", "http://localhost:11434"),
+                model=config["model"],
+                **common_params
+            )
+        
+        elif api_type == ProviderType.OPENAI_COMPATIBLE:
+            # For custom providers that use OpenAI-compatible API
+            return ChatOpenAI(
+                api_key=api_key or "dummy-key",  # Some custom APIs don't need keys
+                base_url=config["base_url"],
+                model=config["model"],
+                **common_params
+            )
+        
+        else:
+            raise ValueError(f"Unsupported API type: {api_type}")
+    
+    @retry(
+        stop=stop_after_attempt(3),
+        wait=wait_exponential(multiplier=1, min=2, max=10),
+        reraise=True
+    )
+    async def generate(
+        self,
+        prompt: str,
+        provider_name: str,
+        system_prompt: Optional[str] = None,
+        temperature: Optional[float] = None,
+        max_tokens: Optional[int] = None,
+        **kwargs
+    ) -> str:
+        """
+        Generate text using specified LLM provider via LangChain
+        
+        Args:
+            prompt: User prompt
+            provider_name: Name of the provider to use
+            system_prompt: Optional system prompt
+            temperature: Optional override for sampling temperature
+            max_tokens: Optional override for max tokens
+            **kwargs: Additional provider-specific parameters
+            
+        Returns:
+            Generated text
+            
+        Raises:
+            LangChainLLMException: If generation fails
+        """
+        if provider_name not in self.models:
+            raise LangChainLLMException(f"Provider not configured: {provider_name}")
+        
+        model = self.models[provider_name]
+        
+        try:
+            # Build message chain
+            if system_prompt:
+                messages = [
+                    SystemMessage(content=system_prompt),
+                    HumanMessage(content=prompt)
+                ]
+            else:
+                messages = [HumanMessage(content=prompt)]
+            
+            # Override parameters if provided
+            if temperature is not None or max_tokens is not None:
+                # Create a new model instance with overridden parameters
+                model = self._create_model_with_overrides(
+                    provider_name, temperature, max_tokens
+                )
+            
+            # Generate response
+            response = await model.ainvoke(messages)
+            
+            # Handle different response types
+            if hasattr(response, 'content'):
+                return response.content
+            elif isinstance(response, str):
+                return response
+            else:
+                return str(response)
+                
+        except Exception as e:
+            logger.error(f"LangChain generation failed for provider '{provider_name}': {e}")
+            raise LangChainLLMException(f"LLM generation failed: {str(e)}")
+    
+    async def generate_structured(
+        self,
+        prompt: str,
+        provider_name: str,
+        output_schema: Dict[str, Any],
+        system_prompt: Optional[str] = None,
+        temperature: Optional[float] = None,
+        **kwargs
+    ) -> Dict[str, Any]:
+        """
+        Generate structured output using LangChain's JSON parsing
+        
+        Args:
+            prompt: User prompt
+            provider_name: Name of the provider to use
+            output_schema: Expected JSON output schema
+            system_prompt: Optional system prompt
+            temperature: Optional temperature override
+            **kwargs: Additional parameters
+            
+        Returns:
+            Parsed structured output as dictionary
+        """
+        if provider_name not in self.models:
+            raise LangChainLLMException(f"Provider not configured: {provider_name}")
+        
+        try:
+            model = self.models[provider_name]
+            
+            # Create chain with JSON output parser
+            parser = JsonOutputParser()
+            
+            # Build prompt with format instructions
+            format_instructions = parser.get_format_instructions()
+            
+            if system_prompt:
+                full_prompt = ChatPromptTemplate.from_messages([
+                    ("system", "{system_prompt}\n\n{format_instructions}"),
+                    ("human", "{prompt}")
+                ])
+            else:
+                full_prompt = ChatPromptTemplate.from_messages([
+                    ("system", "{format_instructions}"),
+                    ("human", "{prompt}")
+                ])
+            
+            # Create chain
+            chain = full_prompt | model | parser
+            
+            # Invoke chain
+            result = await chain.ainvoke({
+                "system_prompt": system_prompt or "",
+                "prompt": prompt,
+                "format_instructions": format_instructions
+            })
+            
+            return result
+            
+        except Exception as e:
+            logger.error(f"Structured generation failed for provider '{provider_name}': {e}")
+            raise LangChainLLMException(f"Structured generation failed: {str(e)}")
+    
+    async def stream_generate(
+        self,
+        prompt: str,
+        provider_name: str,
+        system_prompt: Optional[str] = None,
+        temperature: Optional[float] = None,
+        max_tokens: Optional[int] = None,
+        **kwargs
+    ) -> AsyncIterator[str]:
+        """
+        Generate text with streaming response using LangChain
+        
+        Args:
+            prompt: User prompt
+            provider_name: Name of the provider to use
+            system_prompt: Optional system prompt
+            temperature: Optional temperature override
+            max_tokens: Optional max tokens override
+            **kwargs: Additional parameters
+            
+        Yields:
+            Text chunks as they are generated
+        """
+        if provider_name not in self.models:
+            raise LangChainLLMException(f"Provider not configured: {provider_name}")
+        
+        model = self.models[provider_name]
+        
+        try:
+            # Build messages
+            if system_prompt:
+                messages = [
+                    SystemMessage(content=system_prompt),
+                    HumanMessage(content=prompt)
+                ]
+            else:
+                messages = [HumanMessage(content=prompt)]
+            
+            # Override parameters if provided
+            if temperature is not None or max_tokens is not None:
+                model = self._create_model_with_overrides(
+                    provider_name, temperature, max_tokens
+                )
+            
+            # Stream response
+            async for chunk in model.astream(messages):
+                if hasattr(chunk, 'content') and chunk.content:
+                    yield chunk.content
+                elif isinstance(chunk, str):
+                    yield chunk
+                    
+        except Exception as e:
+            logger.error(f"LangChain streaming failed for provider '{provider_name}': {e}")
+            raise LangChainLLMException(f"LLM streaming failed: {str(e)}")
+    
+    def _create_model_with_overrides(
+        self,
+        provider_name: str,
+        temperature: Optional[float],
+        max_tokens: Optional[int]
+    ) -> BaseLanguageModel:
+        """Create a new model instance with parameter overrides"""
+        config = self.providers[provider_name].copy()
+        
+        if temperature is not None:
+            config["temperature"] = temperature
+        if max_tokens is not None:
+            config["max_tokens"] = max_tokens
+        
+        return self._create_langchain_model(provider_name, config)
+    
+    def create_analysis_chain(
+        self,
+        provider_name: str,
+        system_prompt_template: str,
+        output_parser: Optional[Any] = None
+    ) -> Any:
+        """
+        Create a reusable analysis chain for specific provider
+        
+        Args:
+            provider_name: Name of the provider
+            system_prompt_template: System prompt template with {format_instructions} placeholder
+            output_parser: Optional output parser (e.g., JsonOutputParser)
+            
+        Returns:
+            Configured LangChain chain
+        """
+        if provider_name not in self.models:
+            raise LangChainLLMException(f"Provider not configured: {provider_name}")
+        
+        model = self.models[provider_name]
+        
+        # Build prompt template
+        if output_parser:
+            format_instructions = output_parser.get_format_instructions()
+            prompt = ChatPromptTemplate.from_messages([
+                ("system", system_prompt_template.format(format_instructions=format_instructions)),
+                ("human", "{input}"),
+                MessagesPlaceholder(variable_name="context", optional=True)
+            ])
+            chain = prompt | model | output_parser
+        else:
+            prompt = ChatPromptTemplate.from_messages([
+                ("system", system_prompt_template),
+                ("human", "{input}"),
+                MessagesPlaceholder(variable_name="context", optional=True)
+            ])
+            chain = prompt | model | StrOutputParser()
+        
+        # Cache the chain for reuse
+        chain_key = f"{provider_name}_analysis"
+        self.chains[chain_key] = chain
+        
+        return chain
+    
+    async def run_chain(
+        self,
+        chain_key: str,
+        inputs: Dict[str, Any]
+    ) -> Any:
+        """
+        Run a cached chain with inputs
+        
+        Args:
+            chain_key: Key of the cached chain
+            inputs: Input dictionary for the chain
+            
+        Returns:
+            Chain output
+        """
+        if chain_key not in self.chains:
+            raise LangChainLLMException(f"Chain not found: {chain_key}")
+        
+        chain = self.chains[chain_key]
+        
+        try:
+            result = await chain.ainvoke(inputs)
+            return result
+        except Exception as e:
+            logger.error(f"Chain execution failed for '{chain_key}': {e}")
+            raise LangChainLLMException(f"Chain execution failed: {str(e)}")
+    
+    def list_providers(self) -> List[Dict[str, str]]:
+        """List all configured providers"""
+        return [
+            {
+                "name": name,
+                "model": provider["model"],
+                "type": provider["api_type"]
+            }
+            for name, provider in self.providers.items()
+        ]
+    
+    def is_provider_available(self, provider_name: str) -> bool:
+        """Check if a provider is configured and available"""
+        return provider_name in self.models
+    
+    def get_provider_info(self, provider_name: str) -> Optional[Dict[str, str]]:
+        """Get information about a specific provider"""
+        if provider_name not in self.providers:
+            return None
+        
+        provider = self.providers[provider_name]
+        return {
+            "name": provider_name,
+            "model": provider["model"],
+            "type": provider["api_type"],
+            "enabled": provider.get("enabled", True)
+        }
+    
+    def get_model(self, provider_name: str) -> Optional[BaseLanguageModel]:
+        """Get the LangChain model instance for a provider"""
+        return self.models.get(provider_name)
+    
+    async def test_provider(self, provider_name: str) -> Dict[str, Any]:
+        """
+        Test if a provider is working correctly
+        
+        Args:
+            provider_name: Name of the provider to test
+            
+        Returns:
+            Test result with status and details
+        """
+        if provider_name not in self.models:
+            return {
+                "status": "error",
+                "message": f"Provider not configured: {provider_name}"
+            }
+        
+        try:
+            # Simple test message
+            test_message = "Hello! Please respond with 'OK' to confirm you're working."
+            response = await self.generate(
+                prompt=test_message,
+                provider_name=provider_name,
+                max_tokens=10
+            )
+            
+            if "OK" in response or "ok" in response.lower():
+                return {
+                    "status": "success",
+                    "message": "Provider is working correctly",
+                    "response": response.strip()
+                }
+            else:
+                return {
+                    "status": "warning",
+                    "message": "Provider responded but with unexpected output",
+                    "response": response.strip()
+                }
+                
+        except Exception as e:
+            return {
+                "status": "error",
+                "message": f"Provider test failed: {str(e)}"
+            }
+
+# Global service instance
+_langchain_llm_service: Optional[LangChainLLMService] = None
+
+def get_langchain_llm_service(config: Optional[Dict[str, Any]] = None) -> Optional[LangChainLLMService]:
+    """
+    Get or create global LangChain LLM service instance
+    
+    Args:
+        config: Optional provider configurations. If provided, will reinitialize the service.
+    
+    Returns:
+        LangChainLLMService instance
+    """
+    global _langchain_llm_service
+    
+    if config is not None:
+        _langchain_llm_service = LangChainLLMService(config)
+    elif _langchain_llm_service is None:
+        logger.warning("LangChain LLM service not initialized. Provide configuration first.")
+    
+    return _langchain_llm_service
