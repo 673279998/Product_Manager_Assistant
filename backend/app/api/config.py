@@ -30,6 +30,7 @@ from ..schemas import (
 )
 from ..services.config_service import get_config_service
 from ..services.langchain_integration_service import get_langchain_integration_service
+from ..services.langchain_config_service import get_langchain_config_service
 from ..services.langchain_llm_service import LangChainLLMException
 from ..services.langchain_mcp_service import MCPException as LangChainMCPException
 
@@ -541,6 +542,136 @@ async def get_mcp_tools():
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to get MCP tools: {str(e)}"
+        )
+
+
+@router.post("/mcp", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+async def create_mcp_server(server_data: Dict[str, Any]):
+    """
+    创建MCP服务器配置 - LangChain Enhanced
+    """
+    try:
+        # Get server name
+        server_name = server_data.get("server_name")
+        if not server_name:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="server_name is required"
+            )
+        
+        # Get langchain config service and add MCP server
+        langchain_config_service = get_langchain_config_service()
+        langchain_config_service.add_mcp_server(
+            server_name=server_name,
+            command=server_data.get("command", ""),
+            args=server_data.get("args", []),
+            env=server_data.get("env", {}),
+            values=server_data.get("values", {})
+        )
+        
+        # Reinitialize MCP service with new configuration
+        integration_service = get_langchain_integration_service()
+        await integration_service.reinitialize_service("mcp")
+        
+        logger.info(f"Successfully created MCP server: {server_name}")
+        
+        return SuccessResponse(
+            success=True,
+            message=f"MCP server '{server_name}' created successfully"
+        )
+        
+    except Exception as e:
+        logger.error(f"Failed to create MCP server: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to create MCP server: {str(e)}"
+        )
+
+
+@router.put("/mcp/{server_name}", response_model=SuccessResponse)
+async def update_mcp_server(server_name: str, server_data: Dict[str, Any]):
+    """
+    更新MCP服务器配置 - LangChain Enhanced
+    """
+    try:
+        # Get langchain config service and update MCP server
+        langchain_config_service = get_langchain_config_service()
+        
+        # Get current config
+        current_config = langchain_config_service.get_mcp_servers()
+        if server_name not in current_config:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"MCP server '{server_name}' not found"
+            )
+        
+        # Update configuration
+        updated_config = current_config[server_name].copy()
+        updated_config.update(server_data)
+        
+        # Update in config service
+        langchain_config_service.config["mcp_servers"][server_name] = updated_config
+        langchain_config_service._save_config()
+        
+        # Reinitialize MCP service with new configuration
+        integration_service = get_langchain_integration_service()
+        await integration_service.reinitialize_service("mcp")
+        
+        logger.info(f"Successfully updated MCP server: {server_name}")
+        
+        return SuccessResponse(
+            success=True,
+            message=f"MCP server '{server_name}' updated successfully"
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to update MCP server '{server_name}': {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to update MCP server: {str(e)}"
+        )
+
+
+@router.delete("/mcp/{server_name}", response_model=SuccessResponse)
+async def delete_mcp_server(server_name: str):
+    """
+    删除MCP服务器配置 - LangChain Enhanced
+    """
+    try:
+        # Get langchain config service
+        langchain_config_service = get_langchain_config_service()
+        
+        # Get current config
+        current_config = langchain_config_service.get_mcp_servers()
+        if server_name not in current_config:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"MCP server '{server_name}' not found"
+            )
+        
+        # Remove from config
+        langchain_config_service.delete_mcp_server(server_name)
+        
+        # Reinitialize MCP service with new configuration
+        integration_service = get_langchain_integration_service()
+        await integration_service.reinitialize_service("mcp")
+        
+        logger.info(f"Successfully deleted MCP server: {server_name}")
+        
+        return SuccessResponse(
+            success=True,
+            message=f"MCP server '{server_name}' deleted successfully"
+        )
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error(f"Failed to delete MCP server '{server_name}': {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to delete MCP server: {str(e)}"
         )
 
 

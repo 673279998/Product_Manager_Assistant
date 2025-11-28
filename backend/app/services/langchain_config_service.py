@@ -260,6 +260,7 @@ class LangChainConfigService:
         command: str,
         args: List[str],
         env: Optional[Dict[str, str]] = None,
+        values: Optional[Dict[str, Any]] = None,
         enabled: bool = True
     ):
         """Add or update MCP server configuration"""
@@ -267,6 +268,7 @@ class LangChainConfigService:
             "command": command,
             "args": args,
             "env": env or {},
+            "values": values or {},
             "enabled": enabled
         }
         
@@ -276,6 +278,22 @@ class LangChainConfigService:
     def get_mcp_servers(self) -> Dict[str, Dict[str, Any]]:
         """Get all MCP server configurations"""
         return self.config["mcp_servers"].copy()
+    
+    def update_mcp_servers(self, mcp_servers: Dict[str, Dict[str, Any]]):
+        """Update MCP server configurations"""
+        for server_name, server_config in mcp_servers.items():
+            self.config["mcp_servers"][server_name] = server_config
+        self._save_config()
+        logger.info(f"Updated MCP servers: {list(mcp_servers.keys())}")
+    
+    def delete_mcp_server(self, server_name: str):
+        """Delete a specific MCP server configuration"""
+        if server_name in self.config["mcp_servers"]:
+            del self.config["mcp_servers"][server_name]
+            self._save_config()
+            logger.info(f"Deleted MCP server: {server_name}")
+        else:
+            raise ValueError(f"MCP server '{server_name}' not found")
     
     def update_langchain_settings(self, settings: Dict[str, Any]):
         """Update LangChain-specific settings"""
