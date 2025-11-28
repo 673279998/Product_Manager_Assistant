@@ -69,7 +69,7 @@ async def test_llm_service():
         llm_service = integration_service.get_llm_service()
         
         # Test provider availability
-        providers = llm_service.list_providers()
+        providers = await llm_service.list_providers()
         print(f"📋 Available LLM providers: {len(providers)}")
         
         if not providers:
@@ -195,7 +195,7 @@ async def test_analysis_service():
         print("✅ Analysis service: Dependencies initialized")
         
         # Test chain creation
-        llm_providers = analysis_service.llm_service.list_providers()
+        llm_providers = await analysis_service.llm_service.list_providers()
         if llm_providers:
             provider_name = list(llm_providers)[0]
             

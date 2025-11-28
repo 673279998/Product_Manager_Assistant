@@ -160,18 +160,24 @@ class LangChainSearchService:
             self.langchain_tools["duckduckgo_results"] = DuckDuckGoSearchResults()
             
             # Wikipedia search
-            try:
-                self.langchain_tools["wikipedia"] = WikipediaRetriever()
-                logger.info("Initialized Wikipedia search tool")
-            except Exception as e:
-                logger.warning(f"Failed to initialize Wikipedia tool: {e}")
+            if WikipediaRetriever is not None:
+                try:
+                    self.langchain_tools["wikipedia"] = WikipediaRetriever()
+                    logger.info("Initialized Wikipedia search tool")
+                except Exception as e:
+                    logger.warning(f"Failed to initialize Wikipedia tool: {e}")
+            else:
+                logger.warning("WikipediaRetriever not available - wikipedia search tool disabled")
             
             # PubMed search (for academic content)
-            try:
-                self.langchain_tools["pubmed"] = PubMedRetriever()
-                logger.info("Initialized PubMed search tool")
-            except Exception as e:
-                logger.warning(f"Failed to initialize PubMed tool: {e}")
+            if PubMedRetriever is not None:
+                try:
+                    self.langchain_tools["pubmed"] = PubMedRetriever()
+                    logger.info("Initialized PubMed search tool")
+                except Exception as e:
+                    logger.warning(f"Failed to initialize PubMed tool: {e}")
+            else:
+                logger.warning("PubMedRetriever not available - pubmed search tool disabled")
             
             logger.info(f"Initialized {len(self.langchain_tools)} LangChain search tools")
             

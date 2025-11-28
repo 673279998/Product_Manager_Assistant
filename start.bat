@@ -146,19 +146,39 @@ REM Use full path to venv python to avoid conda interference
 start "食品产品经理助手 - 后端" /min cmd /c "call venv\Scripts\activate.bat && python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 > ..\logs\backend.log 2>&1"
 
 REM Wait for backend to start
-timeout /t 5 >nul
+echo 等待后端服务启动...
+timeout /t 10 >nul
 
-REM Check if backend started successfully
+REM Enhanced backend startup check with retries
+set backend_startup_check=0
+:check_backend_loop
 netstat -ano | findstr :8000 | findstr LISTENING >nul 2>&1
-if errorlevel 1 (
-    echo [错误] 后端服务启动失败
-    echo 请查看日志: logs\backend.log
-    pause
-    exit /b 1
+if not errorlevel 1 (
+    echo [成功] 后端服务已启动
+    goto backend_startup_ok
 )
 
-echo [成功] 后端服务已启动
+set /a backend_startup_check+=1
+if %backend_startup_check% gtr 6 (
+    goto backend_startup_failed
+)
 
+echo 等待服务启动中... (%backend_startup_check%/6)
+timeout /t 3 >nul
+goto check_backend_loop
+
+:backend_startup_ok
+
+echo [成功] 后端服务已启动
+goto frontend_start
+
+:backend_startup_failed
+echo [错误] 后端服务启动失败
+echo 请查看日志: logs\backend.log
+pause
+exit /b 1
+
+:frontend_start
 cd ..
 
 echo.

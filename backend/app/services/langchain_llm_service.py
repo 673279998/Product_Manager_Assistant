@@ -414,16 +414,34 @@ class LangChainLLMService:
             logger.error(f"Chain execution failed for '{chain_key}': {e}")
             raise LangChainLLMException(f"Chain execution failed: {str(e)}")
     
-    def list_providers(self) -> List[Dict[str, str]]:
-        """List all configured providers"""
-        return [
-            {
-                "name": name,
+    async def list_providers(self) -> List[Dict[str, Any]]:
+        """List all configured providers in the format expected by the API"""
+        providers = []
+        for name, provider in self.providers.items():
+            # Check if provider has API key configured
+            has_api_key = "api_key" in provider and bool(provider["api_key"])
+            
+            # Create masked API key for display
+            api_key_masked = ""
+            if has_api_key:
+                api_key = provider["api_key"]
+                if len(api_key) > 4:
+                    api_key_masked = "*" * (len(api_key) - 4) + api_key[-4:]
+                else:
+                    api_key_masked = "*" * len(api_key)
+            
+            provider_info = {
+                "provider_name": name,
+                "base_url": provider.get("base_url", ""),
                 "model": provider["model"],
-                "type": provider["api_type"]
+                "api_type": provider["api_type"],
+                "enabled": provider.get("enabled", True),
+                "has_api_key": has_api_key,
+                "api_key_masked": api_key_masked
             }
-            for name, provider in self.providers.items()
-        ]
+            providers.append(provider_info)
+        
+        return providers
     
     def is_provider_available(self, provider_name: str) -> bool:
         """Check if a provider is configured and available"""
@@ -445,6 +463,20 @@ class LangChainLLMService:
     def get_model(self, provider_name: str) -> Optional[BaseLanguageModel]:
         """Get the LangChain model instance for a provider"""
         return self.models.get(provider_name)
+    
+    def get_default_provider(self) -> Optional[str]:
+        """Get the default LLM provider name"""
+        # Get default provider from the config service
+        # This method would typically get the default from the integration service's config
+        # For now, return the first available provider as fallback
+        if self.providers:
+            # Look for a provider marked as default in the config
+            for name, provider in self.providers.items():
+                if provider.get("is_default", False):
+                    return name
+            # If no explicit default, return first provider
+            return next(iter(self.providers.keys()))
+        return None
     
     async def test_provider(self, provider_name: str) -> Dict[str, Any]:
         """
@@ -488,6 +520,168 @@ class LangChainLLMService:
             return {
                 "status": "error",
                 "message": f"Provider test failed: {str(e)}"
+            }
+
+    async def add_provider(
+        self,
+        provider_name: str,
+        api_key: str,
+        api_base: str,
+        api_type: str,
+        model: str,
+        temperature: float = 0.7,
+        max_tokens: int = 2000,
+        timeout: int = 60,
+        enabled: bool = True
+    ) -> Dict[str, Any]:
+        """
+        Add a new LLM provider dynamically
+        
+        Args:
+            provider_name: Name for the new provider
+            api_key: API key for the provider
+            api_base: Base URL for the API
+            api_type: API type ('openai', 'anthropic', 'ollama', 'openai_compatible')
+            model: Model name to use
+            temperature: Sampling temperature
+            max_tokens: Maximum tokens to generate
+            timeout: Request timeout in seconds
+            enabled: Whether the provider is enabled
+            
+        Returns:
+            Success result with provider info
+        """
+        try:
+            if provider_name in self.providers:
+                return {
+                    "status": "error",
+                    "message": f"Provider '{provider_name}' already exists"
+                }
+            
+            # Create provider configuration
+            provider_config = {
+                "api_key": api_key,
+                "base_url": api_base,
+                "api_type": api_type,
+                "model": model,
+                "temperature": temperature,
+                "max_tokens": max_tokens,
+                "timeout": timeout,
+                "enabled": enabled
+            }
+            
+            # Create LangChain model
+            model = self._create_langchain_model(provider_name, provider_config)
+            
+            # Add to services
+            self.providers[provider_name] = provider_config
+            self.models[provider_name] = model
+            
+            logger.info(f"Successfully added provider: {provider_name}")
+            
+            return {
+                "status": "success",
+                "message": f"Provider '{provider_name}' added successfully"
+            }
+            
+        except Exception as e:
+            logger.error(f"Failed to add provider '{provider_name}': {e}")
+            return {
+                "status": "error",
+                "message": f"Failed to add provider: {str(e)}"
+            }
+    
+    async def update_provider(
+        self,
+        provider_name: str,
+        **kwargs
+    ) -> Dict[str, Any]:
+        """
+        Update an existing LLM provider configuration
+        
+        Args:
+            provider_name: Name of the provider to update
+            **kwargs: Updated configuration parameters
+            
+        Returns:
+            Success result with updated provider info
+        """
+        try:
+            if provider_name not in self.providers:
+                return {
+                    "status": "error",
+                    "message": f"Provider '{provider_name}' not found"
+                }
+            
+            # Update provider configuration
+            current_config = self.providers[provider_name].copy()
+            current_config.update(kwargs)
+            
+            # Remove old model if it exists
+            if provider_name in self.models:
+                del self.models[provider_name]
+            
+            # Create updated LangChain model
+            updated_model = self._create_langchain_model(provider_name, current_config)
+            
+            # Update provider configuration and model
+            self.providers[provider_name] = current_config
+            self.models[provider_name] = updated_model
+            
+            logger.info(f"Successfully updated provider: {provider_name}")
+            
+            return {
+                "status": "success",
+                "message": f"Provider '{provider_name}' updated successfully",
+                "provider": current_config
+            }
+            
+        except Exception as e:
+            logger.error(f"Failed to update provider '{provider_name}': {e}")
+            return {
+                "status": "error",
+                "message": f"Failed to update provider: {str(e)}"
+            }
+
+    async def remove_provider(self, provider_name: str) -> Dict[str, Any]:
+        """
+        Remove an existing LLM provider
+        
+        Args:
+            provider_name: Name of the provider to remove
+            
+        Returns:
+            Success result
+        """
+        try:
+            if provider_name not in self.providers:
+                return {
+                    "status": "error",
+                    "message": f"Provider '{provider_name}' not found"
+                }
+            
+            # Remove from services
+            del self.providers[provider_name]
+            if provider_name in self.models:
+                del self.models[provider_name]
+            
+            # Clean up any chains that use this provider
+            chains_to_remove = [key for key in self.chains.keys() if provider_name in key]
+            for chain_key in chains_to_remove:
+                del self.chains[chain_key]
+            
+            logger.info(f"Successfully removed provider: {provider_name}")
+            
+            return {
+                "status": "success",
+                "message": f"Provider '{provider_name}' removed successfully"
+            }
+            
+        except Exception as e:
+            logger.error(f"Failed to remove provider '{provider_name}': {e}")
+            return {
+                "status": "error",
+                "message": f"Failed to remove provider: {str(e)}"
             }
 
 # Global service instance

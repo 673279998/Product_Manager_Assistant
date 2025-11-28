@@ -8,6 +8,7 @@ from .langchain_llm_service import LangChainLLMService, LangChainLLMException
 from .langchain_mcp_service import LangChainMCPService, get_langchain_mcp_service
 from .langchain_mcp_service import MCPException as LangChainMCPException
 from .langchain_search_service import LangChainSearchService, LangChainSearchException, get_langchain_search_service
+from .langchain_search_service import SearchService, SearchResult, SearchAPIException  # Legacy compatibility
 from .langchain_analysis_service import LangChainAnalysisService, LangChainAnalysisException
 from .langchain_config_service import LangChainConfigService, get_langchain_config_service
 from .langchain_integration_service import get_langchain_integration_service
@@ -39,6 +40,11 @@ __all__ = [
     "LangChainConfigService",
     "get_langchain_config_service",
     "get_langchain_integration_service",
+    
+    # Legacy search compatibility
+    "SearchService",
+    "SearchResult", 
+    "SearchAPIException",
     
     # Legacy services
     "DocumentService",

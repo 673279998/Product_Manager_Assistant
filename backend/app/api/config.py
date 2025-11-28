@@ -118,7 +118,7 @@ async def get_llm_providers():
             )
         
         providers = await integration_service.llm_service.list_providers()
-        default_provider = await integration_service.llm_service.get_default_provider()
+        default_provider = integration_service.llm_service.get_default_provider()
         
         return LLMProvidersListResponse(
             providers=providers,
@@ -159,22 +159,19 @@ async def create_llm_provider(
         provider = await integration_service.llm_service.add_provider(
             provider_name=provider_config.provider_name,
             api_key=provider_config.api_key,
-            api_base=provider_config.api_base,
+            api_base=provider_config.base_url,
             api_type=provider_config.api_type,
-            model=provider_config.model,
-            max_tokens=provider_config.max_tokens,
-            temperature=provider_config.temperature,
-            timeout=provider_config.timeout,
-            organization=provider_config.organization,
-            metadata=provider_config.metadata
+            model=provider_config.model
         )
         
         return LLMProviderResponse(
-            success=True,
             provider_name=provider_config.provider_name,
-            message=f"LLM provider '{provider_config.provider_name}' created successfully",
-            provider=provider,
-            langchain_features=["multi_provider_support", "structured_validation", "auto_retry"]
+            base_url=provider_config.base_url,
+            model=provider_config.model,
+            api_type=provider_config.api_type,
+            enabled=provider_config.enabled,
+            has_api_key=bool(provider_config.api_key),
+            api_key_masked="*" * 8 + provider_config.api_key[-4:] if provider_config.api_key else ""
         )
         
     except LangChainLLMException as e:
@@ -214,11 +211,13 @@ async def update_llm_provider(
         )
         
         return LLMProviderResponse(
-            success=True,
             provider_name=provider_name,
-            message=f"LLM provider '{provider_name}' updated successfully",
-            provider=provider,
-            langchain_features=["dynamic_reconfiguration", "validation"]
+            base_url=provider_update.base_url or "http://localhost:8000/v1",
+            model=provider_update.model,
+            api_type=provider_update.api_type,
+            enabled=provider_update.enabled,
+            has_api_key=bool(provider_update.api_key),
+            api_key_masked="*" * 8 + provider_update.api_key[-4:] if provider_update.api_key else ""
         )
         
     except LangChainLLMException as e:
@@ -249,7 +248,7 @@ async def delete_llm_provider(provider_name: str):
             )
         
         # Delete provider using LangChain
-        await integration_service.llm_service.delete_provider(provider_name)
+        await integration_service.llm_service.remove_provider(provider_name)
         
         return SuccessResponse(
             success=True,
@@ -269,13 +268,12 @@ async def delete_llm_provider(provider_name: str):
         )
 
 
-@router.post("/llm/{provider_name}/validate", response_model=LLMProviderValidateResponse)
-async def validate_llm_provider(
-    provider_name: str,
+@router.post("/llm/validate", response_model=LLMProviderValidateResponse)
+async def validate_llm_provider_config(
     request: LLMProviderValidateRequest
 ):
     """
-    验证LLM提供商配置 - LangChain Enhanced
+    验证LLM提供商配置 - 用于添加新提供商前的验证
     """
     try:
         integration_service = get_langchain_integration_service()
@@ -286,30 +284,78 @@ async def validate_llm_provider(
                 detail="LangChain services not initialized"
             )
         
-        # Validate provider using LangChain
-        validation_result = await integration_service.llm_service.validate_provider(
-            provider_name=provider_name,
-            test_prompt=request.test_prompt,
-            check_model_availability=request.check_model_availability
+        # Test the provider configuration by temporarily adding it
+        test_provider_name = f"test_{request.provider_name}_{id(request)}"
+        
+        try:
+            # Temporarily add the provider for testing
+            await integration_service.llm_service.add_provider(
+                provider_name=test_provider_name,
+                api_key=request.api_key,
+                api_base=request.base_url,
+                api_type=request.api_type,
+                model=request.model
+            )
+            
+            # Test with a simple prompt
+            test_result = await integration_service.llm_service.test_provider(test_provider_name)
+            
+            # Clean up test provider
+            await integration_service.llm_service.remove_provider(test_provider_name)
+            
+            return LLMProviderValidateResponse(
+                valid=test_result.get("status") == "success",
+                message=test_result.get("message", "Validation completed"),
+                error=test_result.get("error") if test_result.get("status") != "success" else None
+            )
+            
+        except Exception as test_error:
+            # Clean up test provider if it was added
+            try:
+                await integration_service.llm_service.remove_provider(test_provider_name)
+            except:
+                pass
+            
+            return LLMProviderValidateResponse(
+                valid=False,
+                message="Validation failed",
+                error=str(test_error)
+            )
+        
+    except Exception as e:
+        logger.error(f"Failed to validate LLM provider config: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to validate LLM provider: {str(e)}"
         )
+
+
+@router.post("/llm/{provider_name}/validate", response_model=LLMProviderValidateResponse)
+async def validate_existing_llm_provider(
+    provider_name: str,
+    request: LLMProviderValidateRequest
+):
+    """
+    验证LLM提供商配置 - 用于验证已存在的提供商
+    """
+    try:
+        integration_service = get_langchain_integration_service()
+        
+        if not integration_service.initialized:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="LangChain services not initialized"
+            )
+        
+        # Validate existing provider
+        test_result = await integration_service.llm_service.test_provider(provider_name)
         
         return LLMProviderValidateResponse(
-            success=validation_result.get("valid", False),
-            provider_name=provider_name,
-            is_valid=validation_result.get("valid", False),
-            test_response=validation_result.get("response"),
-            error_message=validation_result.get("error"),
-            model_available=validation_result.get("model_available"),
-            response_time_ms=validation_result.get("response_time_ms"),
-            token_usage=validation_result.get("token_usage"),
-            langchain_features=["comprehensive_validation", "performance_metrics"]
+            valid=test_result.get("status") == "success",
+            message=test_result.get("message", "Validation completed"),
+            error=test_result.get("error") if test_result.get("status") != "success" else None
         )
         
-    except LangChainLLMException as e:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND if "not found" in str(e).lower() else status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        )
     except Exception as e:
         logger.error(f"Failed to validate LLM provider {provider_name}: {e}")
         raise HTTPException(

@@ -260,7 +260,7 @@ class LangChainIntegrationService:
             
             elif service_name == "llm":
                 # LLM service health check
-                providers = self.llm_service.list_providers()
+                providers = await self.llm_service.list_providers()
                 if providers:
                     health_info["status"] = "healthy"
                     health_info["message"] = f"LLM service working with {len(providers)} providers"

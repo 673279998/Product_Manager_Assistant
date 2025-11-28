@@ -231,12 +231,12 @@ Analyzes food ingredients including nutritional properties, applications, allerg
 ## Usage Example
 
 ```python
-from app.services import AnalysisService, LLMService, SearchService
+from app.services import AnalysisService, LLMService, LangChainSearchService, get_langchain_search_service
 from app.models.database import get_db
 
 # Initialize services
 llm_service = LLMService(llm_config)
-search_service = SearchService(mcp_client=mcp_client)
+search_service = get_langchain_search_service()  # or LangChainSearchService(mcp_service=mcp_service)
 analysis_service = AnalysisService(llm_service, search_service)
 
 # Perform market trends analysis
