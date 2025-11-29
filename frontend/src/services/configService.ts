@@ -86,7 +86,7 @@ export const getMCPServers = async (): Promise<MCPServersListResponse> => {
 }
 
 export const updateMCPServers = async (config: MCPServersConfig): Promise<SuccessResponse> => {
-  const response = await apiClient.post<SuccessResponse>('/api/config/mcp', config)
+  const response = await apiClient.post<SuccessResponse>('/api/config/mcp/batch', config)
   return response.data
 }
 

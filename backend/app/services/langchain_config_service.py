@@ -146,10 +146,25 @@ class LangChainConfigService:
             }
         }
     
+    def _ensure_serializable(self, obj):
+        """Ensure an object is JSON serializable by converting Pydantic models and other non-serializable types"""
+        if isinstance(obj, dict):
+            return {k: self._ensure_serializable(v) for k, v in obj.items()}
+        elif isinstance(obj, list):
+            return [self._ensure_serializable(item) for item in obj]
+        elif hasattr(obj, 'dict'):  # Pydantic model
+            return self._ensure_serializable(obj.dict())
+        elif hasattr(obj, 'model_dump'):  # Newer Pydantic versions
+            return self._ensure_serializable(obj.model_dump())
+        else:
+            return obj
+    
     def _save_config(self):
         """Save configuration to encrypted file"""
         try:
-            config_json = json.dumps(self.config, indent=2, ensure_ascii=False)
+            # Ensure configuration is serializable
+            serializable_config = self._ensure_serializable(self.config)
+            config_json = json.dumps(serializable_config, indent=2, ensure_ascii=False)
             encrypted_data = self.cipher_suite.encrypt(config_json.encode('utf-8'))
             
             # Write to temporary file first
@@ -264,12 +279,13 @@ class LangChainConfigService:
         enabled: bool = True
     ):
         """Add or update MCP server configuration"""
+        # Ensure all values are JSON serializable dictionaries
         self.config["mcp_servers"][server_name] = {
-            "command": command,
-            "args": args,
-            "env": env or {},
-            "values": values or {},
-            "enabled": enabled
+            "command": str(command),
+            "args": list(args) if args else [],
+            "env": dict(env) if env else {},
+            "values": dict(values) if values else {},
+            "enabled": bool(enabled)
         }
         
         self._save_config()
@@ -282,7 +298,9 @@ class LangChainConfigService:
     def update_mcp_servers(self, mcp_servers: Dict[str, Dict[str, Any]]):
         """Update MCP server configurations"""
         for server_name, server_config in mcp_servers.items():
-            self.config["mcp_servers"][server_name] = server_config
+            # Ensure server config is JSON serializable
+            serializable_config = self._ensure_serializable(server_config)
+            self.config["mcp_servers"][server_name] = serializable_config
         self._save_config()
         logger.info(f"Updated MCP servers: {list(mcp_servers.keys())}")
     

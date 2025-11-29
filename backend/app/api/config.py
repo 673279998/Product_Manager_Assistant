@@ -561,13 +561,16 @@ async def create_mcp_server(server_data: Dict[str, Any]):
         
         # Get langchain config service and add MCP server
         langchain_config_service = get_langchain_config_service()
-        langchain_config_service.add_mcp_server(
-            server_name=server_name,
-            command=server_data.get("command", ""),
-            args=server_data.get("args", []),
-            env=server_data.get("env", {}),
-            values=server_data.get("values", {})
-        )
+        # Convert server_data to ensure all values are JSON serializable
+        server_config = {
+            "command": server_data.get("command", ""),
+            "args": server_data.get("args", []),
+            "env": server_data.get("env", {}),
+            "values": server_data.get("values", {}),
+            "enabled": server_data.get("enabled", True)
+        }
+        langchain_config_service.config["mcp_servers"][server_name] = server_config
+        langchain_config_service._save_config()
         
         # Reinitialize MCP service with new configuration
         integration_service = get_langchain_integration_service()
@@ -605,10 +608,18 @@ async def update_mcp_server(server_name: str, server_data: Dict[str, Any]):
                 detail=f"MCP server '{server_name}' not found"
             )
         
-        # Update configuration
+        # Update configuration (ensure JSON serializable)
         updated_config = current_config[server_name].copy()
         updated_config.update(server_data)
         
+        # Ensure all values are JSON serializable
+        if "args" in updated_config and hasattr(updated_config["args"], "__iter__"):
+            updated_config["args"] = list(updated_config["args"])
+        if "env" in updated_config and not isinstance(updated_config["env"], dict):
+            updated_config["env"] = {}
+        if "values" in updated_config and not isinstance(updated_config["values"], dict):
+            updated_config["values"] = {}
+            
         # Update in config service
         langchain_config_service.config["mcp_servers"][server_name] = updated_config
         langchain_config_service._save_config()
@@ -631,6 +642,56 @@ async def update_mcp_server(server_name: str, server_data: Dict[str, Any]):
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to update MCP server: {str(e)}"
+        )
+
+
+@router.post("/mcp/batch", response_model=SuccessResponse)
+async def update_all_mcp_servers(config_data: MCPServersConfig):
+    """
+    批量更新MCP服务器配置 - LangChain Enhanced
+    
+    接受前端发送的 { mcpServers: { server1: {...}, server2: {...} } } 格式数据
+    这个端点用于增量更新指定的MCP服务器配置（保留未列出的现有配置）
+    """
+    try:
+        langchain_config_service = get_langchain_config_service()
+        
+        # 获取批量更新配置并确保所有值都是可序列化的
+        updated_count = 0
+        for server_name, server_config in config_data.mcpServers.items():
+            # 确保每个服务器配置都是普通字典
+            serializable_config = {
+                "command": str(server_config.command),
+                "args": list(server_config.args) if server_config.args else [],
+                "env": dict(server_config.env) if server_config.env else {},
+                "values": dict(server_config.values) if server_config.values else {},
+                "enabled": bool(getattr(server_config, 'enabled', True))
+            }
+            
+            # 增量更新配置（不覆盖未指定的服务器）
+            langchain_config_service.config["mcp_servers"][server_name] = serializable_config
+            updated_count += 1
+        
+        # 保存配置
+        langchain_config_service._save_config()
+        
+        # 重新初始化MCP服务
+        integration_service = get_langchain_integration_service()
+        await integration_service.reinitialize_service("mcp")
+        
+        server_names = list(config_data.mcpServers.keys())
+        logger.info(f"Successfully updated {updated_count} MCP servers: {server_names}")
+        
+        return SuccessResponse(
+            success=True,
+            message=f"Successfully updated {updated_count} MCP servers"
+        )
+        
+    except Exception as e:
+        logger.error(f"Failed to update MCP servers batch: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to update MCP servers: {str(e)}"
         )
 
 
