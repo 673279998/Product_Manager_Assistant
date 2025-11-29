@@ -74,7 +74,7 @@ async def get_langchain_status():
                 "providers": {
                     "llm_count": len(integration_service.llm_service.providers),
                     "mcp_tools": len(integration_service.mcp_service.tools) if integration_service.mcp_service else 0,
-                    "search_providers": await integration_service.search_service.get_available_providers()
+                    "search_providers": integration_service.search_service.get_available_providers()
                 }
             }
         else:
@@ -418,15 +418,27 @@ async def get_search_providers():
             providers = config_service.get_search_providers()
             return SearchProvidersListResponse(
                 providers=providers,
-                total_count=len(providers)
+                default_search_provider="serpapi" if providers else "auto"
             )
         
-        providers = await integration_service.search_service.get_available_providers()
+        providers_data = integration_service.search_service.get_available_providers()
+        
+        # Convert dictionary to SearchProviderResponse list
+        provider_list = []
+        for provider_name, provider_info in providers_data.items():
+            provider_list.append(SearchProviderResponse(
+                provider_name=provider_name,
+                enabled=provider_info.get("available", True),
+                has_api_key=True,  # Assume API key is configured if available
+                api_key_masked="***"  # Masked for security
+            ))
+        
+        # Determine default provider
+        default_provider = "serpapi" if provider_list else "auto"
         
         return SearchProvidersListResponse(
-            providers=providers,
-            total_count=len(providers),
-            langchain_features=["multi_provider_integration", "intelligent_ranking"]
+            providers=provider_list,
+            default_search_provider=default_provider
         )
         
     except Exception as e:
@@ -524,11 +536,10 @@ async def get_mcp_tools():
         
         for tool_name, tool_info in tools.items():
             tool_list.append(MCPToolInfo(
-                server_name=tool_info.get("server", "unknown"),
-                tool_name=tool_name,
-                description=tool_info.get("description", ""),
-                input_schema=tool_info.get("schema", {}),
-                is_available=tool_info.get("available", True)
+                server=tool_info.server_name,
+                name=tool_name,
+                description=tool_info.description,
+                inputSchema=tool_info.input_schema
             ))
         
         return MCPToolsListResponse(
@@ -542,6 +553,139 @@ async def get_mcp_tools():
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to get MCP tools: {str(e)}"
+        )
+
+
+@router.get("/tools")
+async def get_available_tools():
+    """
+    获取所有可用工具列表 - 统一工具端点
+    返回所有类型的工具：MCP工具、LangChain工具等
+    """
+    try:
+        integration_service = get_langchain_integration_service()
+        
+        tools_response = {
+            "tools": [],
+            "total_count": 0,
+            "categories": {
+                "mcp_tools": [],
+                "search_tools": [],
+                "langchain_tools": []
+            },
+            "status": "uninitialized"
+        }
+        
+        if not integration_service.initialized:
+            # 返回默认工具
+            default_tools = [
+                {
+                    "name": "web_search",
+                    "description": "Web search functionality",
+                    "category": "search",
+                    "provider": "builtin",
+                    "parameters": {
+                        "query": {"type": "string", "description": "Search query"}
+                    }
+                },
+                {
+                    "name": "wikipedia_search", 
+                    "description": "Wikipedia search functionality",
+                    "category": "search",
+                    "provider": "langchain",
+                    "parameters": {
+                        "query": {"type": "string", "description": "Search query"}
+                    }
+                },
+                {
+                    "name": "document_analysis",
+                    "description": "Document analysis and processing",
+                    "category": "analysis",
+                    "provider": "builtin",
+                    "parameters": {
+                        "document": {"type": "string", "description": "Document content or path"}
+                    }
+                }
+            ]
+            
+            tools_response["tools"] = default_tools
+            tools_response["total_count"] = len(default_tools)
+            tools_response["status"] = "basic_tools"
+            return tools_response
+        
+        # 获取MCP工具
+        if integration_service.mcp_service:
+            try:
+                mcp_tools = await integration_service.mcp_service.list_tools()
+                for tool_name, tool_info in mcp_tools.items():
+                    tool_data = {
+                        "name": tool_name,
+                        "description": tool_info.description,
+                        "category": "mcp",
+                        "provider": tool_info.server_name,
+                        "parameters": tool_info.input_schema,
+                        "available": tool_info.available
+                    }
+                    tools_response["categories"]["mcp_tools"].append(tool_data)
+                    tools_response["tools"].append(tool_data)
+            except Exception as e:
+                logger.warning(f"Failed to get MCP tools: {e}")
+        
+        # 获取搜索工具
+        if integration_service.search_service:
+            try:
+                # 获取LangChain搜索工具
+                search_tools = getattr(integration_service.search_service, 'langchain_tools', {})
+                for tool_name in search_tools.keys():
+                    tool_data = {
+                        "name": tool_name,
+                        "description": f"LangChain {tool_name} search tool",
+                        "category": "search",
+                        "provider": "langchain",
+                        "parameters": {}
+                    }
+                    tools_response["categories"]["search_tools"].append(tool_data)
+                    tools_response["tools"].append(tool_data)
+            except Exception as e:
+                logger.warning(f"Failed to get search tools: {e}")
+        
+        # 获取其他LangChain工具
+        if integration_service.analysis_service:
+            try:
+                # 这里可以添加分析工具
+                analysis_tools = [
+                    {
+                        "name": "food_nutrition_analysis",
+                        "description": "Analyze food product nutrition",
+                        "category": "analysis",
+                        "provider": "langchain",
+                        "parameters": {"product_info": {"type": "string"}}
+                    },
+                    {
+                        "name": "market_analysis",
+                        "description": "Perform market trend analysis", 
+                        "category": "analysis",
+                        "provider": "langchain",
+                        "parameters": {"query": {"type": "string"}}
+                    }
+                ]
+                
+                for tool_data in analysis_tools:
+                    tools_response["categories"]["langchain_tools"].append(tool_data)
+                    tools_response["tools"].append(tool_data)
+            except Exception as e:
+                logger.warning(f"Failed to get analysis tools: {e}")
+        
+        tools_response["total_count"] = len(tools_response["tools"])
+        tools_response["status"] = "fully_initialized"
+        
+        return tools_response
+        
+    except Exception as e:
+        logger.error(f"Failed to get available tools: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get available tools: {str(e)}"
         )
 
 

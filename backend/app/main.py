@@ -49,8 +49,28 @@ async def startup_event():
     
     # Initialize LangChain services
     try:
+        from .services.langchain_integration_service import get_langchain_integration_service
+        from .services.langchain_config_service import get_langchain_config_service
+        
+        # Get integration service and check if MCP servers are configured
+        integration_service = get_langchain_integration_service()
+        config_service = get_langchain_config_service()
+        
+        mcp_servers = config_service.get_mcp_servers()
+        
+        # Initialize default search tools if no MCP servers are configured
+        if not mcp_servers:
+            print("No MCP servers found, initializing default search tools...")
+            try:
+                config_service.initialize_default_search_tools()
+                print("Default search tools initialized successfully")
+            except Exception as e:
+                print(f"Failed to initialize default search tools: {e}")
+        
+        # Initialize LangChain services
         await initialize_langchain_services()
         print("LangChain services initialized successfully")
+        
     except Exception as e:
         print(f"LangChain services initialization failed: {e}")
         print("   The application will continue with basic functionality")

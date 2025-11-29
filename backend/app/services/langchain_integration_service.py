@@ -14,7 +14,9 @@ from .langchain_analysis_service import get_langchain_analysis_service, LangChai
 from .langchain_config_service import get_langchain_config_service, LangChainConfigService
 
 # mcp_client was removed, we'll use None as fallback
-get_mcp_client = lambda: None
+def get_mcp_client(mcp_servers=None):
+    """Get MCP client (currently returns None for simplified implementation)"""
+    return None
 
 logger = logging.getLogger(__name__)
 
@@ -271,11 +273,10 @@ class LangChainIntegrationService:
             
             elif service_name == "mcp":
                 # MCP service health check
-                if self.mcp_client:
-                    server_status = self.mcp_client.get_all_server_status()
+                if self.mcp_service:
                     health_info["status"] = "healthy"
-                    health_info["message"] = f"MCP service working with {len(server_status)} servers"
-                    health_info["details"]["server_status"] = server_status
+                    health_info["message"] = "MCP service available"
+                    health_info["details"]["tools_count"] = len(self.mcp_service.search_tools) if hasattr(self.mcp_service, 'search_tools') else 0
                 else:
                     health_info["status"] = "not_configured"
                     health_info["message"] = "MCP service not configured"

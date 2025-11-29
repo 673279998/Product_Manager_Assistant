@@ -107,6 +107,23 @@ class LangChainMCPService:
         self.search_tools = search_tools
         return search_tools
     
+    def get_search_tools_info(self) -> List[Dict[str, Any]]:
+        """
+        Get search tools information for status reporting
+        
+        Returns:
+            List of search tool information dictionaries
+        """
+        search_tools = []
+        for name, tool_info in self.search_tools.items():
+            search_tools.append({
+                "name": tool_info.name,
+                "description": tool_info.description,
+                "server_name": tool_info.server_name,
+                "available": tool_info.available
+            })
+        return search_tools
+    
     def _create_langchain_tool(self, tool_data: Dict[str, Any], server_name: str) -> BaseTool:
         """
         Create a LangChain tool from MCP tool data (simplified version)

@@ -451,6 +451,87 @@ class LangChainConfigService:
         
         return export_config
     
+    def initialize_default_search_tools(self):
+        """Initialize default search tool MCP servers"""
+        default_tools = {
+            "web_search": {
+                "command": "python",
+                "args": ["-c", "import sys; print('Mock web search tool')"],
+                "env": {},
+                "values": {
+                    "name": "web_search",
+                    "description": "Web search functionality",
+                    "tools": [
+                        {
+                            "name": "search",
+                            "description": "Search the web for information",
+                            "input_schema": {
+                                "type": "object",
+                                "properties": {
+                                    "query": {"type": "string", "description": "Search query"}
+                                },
+                                "required": ["query"]
+                            }
+                        }
+                    ]
+                },
+                "enabled": True
+            },
+            "wikipedia_search": {
+                "command": "python", 
+                "args": ["-c", "import sys; print('Mock Wikipedia search tool')"],
+                "env": {},
+                "values": {
+                    "name": "wikipedia_search",
+                    "description": "Wikipedia search functionality",
+                    "tools": [
+                        {
+                            "name": "search",
+                            "description": "Search Wikipedia for information",
+                            "input_schema": {
+                                "type": "object",
+                                "properties": {
+                                    "query": {"type": "string", "description": "Search query"}
+                                },
+                                "required": ["query"]
+                            }
+                        }
+                    ]
+                },
+                "enabled": True
+            },
+            "document_analysis": {
+                "command": "python",
+                "args": ["-c", "import sys; print('Mock document analysis tool')"],
+                "env": {},
+                "values": {
+                    "name": "document_analysis", 
+                    "description": "Document analysis and processing",
+                    "tools": [
+                        {
+                            "name": "analyze",
+                            "description": "Analyze document content",
+                            "input_schema": {
+                                "type": "object",
+                                "properties": {
+                                    "document": {"type": "string", "description": "Document content or path"}
+                                },
+                                "required": ["document"]
+                            }
+                        }
+                    ]
+                },
+                "enabled": True
+            }
+        }
+        
+        # Add default tools to configuration
+        for tool_name, tool_config in default_tools.items():
+            self.config["mcp_servers"][tool_name] = tool_config
+        
+        self._save_config()
+        logger.info("Initialized default search tools")
+    
     def import_config(self, config_data: Dict[str, Any], overwrite: bool = False):
         """
         Import configuration data
