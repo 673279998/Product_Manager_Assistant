@@ -75,4 +75,5 @@ export interface InnovationSuggestion {
   // Legacy fields for UI compatibility
   selling_points?: string[]
   challenges?: string[]
+  supporting_data?: Record<string, any>
 }

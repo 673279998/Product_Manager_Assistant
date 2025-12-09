@@ -138,7 +138,8 @@ export const InnovationPage: React.FC = () => {
         feasibility_score: response.feasibility_score,
         innovation_score: response.innovation_score,
         selling_points: response.competitive_advantages, // Map competitive_advantages to selling_points
-        challenges: [] // New backend doesn't provide explicit challenges list yet
+        challenges: [], // New backend doesn't provide explicit challenges list yet
+        supporting_data: response.supporting_data
       }
 
       setSuggestions([newSuggestion])
@@ -493,8 +494,8 @@ export const InnovationPage: React.FC = () => {
                     <p className="text-gray-700">{suggestion.target_audience}</p>
                   </div>
 
-                  {/* Features */}
-                  {suggestion.features && suggestion.features.length > 0 && (
+                  {/* Features or Raw Response */}
+                  {(suggestion.features && suggestion.features.length > 0) ? (
                     <div className="mb-4">
                       <h4 className="text-sm font-semibold text-gray-900 mb-2">产品特点</h4>
                       <ul className="list-disc list-inside space-y-1">
@@ -503,7 +504,29 @@ export const InnovationPage: React.FC = () => {
                         ))}
                       </ul>
                     </div>
-                  )}
+                  ) : suggestion.supporting_data?.raw_response ? (
+                    <div className="mb-4">
+                      <div className="bg-yellow-50 border-l-4 border-yellow-400 p-4 mb-4">
+                        <div className="flex">
+                          <div className="flex-shrink-0">
+                            <svg className="h-5 w-5 text-yellow-400" viewBox="0 0 20 20" fill="currentColor">
+                              <path fillRule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                            </svg>
+                          </div>
+                          <div className="ml-3">
+                            <p className="text-sm text-yellow-700">
+                              内容解析不完整，显示原始生成结果
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="bg-gray-50 p-4 rounded-md border border-gray-200 overflow-x-auto">
+                        <pre className="text-sm text-gray-700 whitespace-pre-wrap font-mono leading-relaxed">
+                          {suggestion.supporting_data.raw_response}
+                        </pre>
+                      </div>
+                    </div>
+                  ) : null}
 
                   {/* Selling Points */}
                   {suggestion.selling_points && suggestion.selling_points.length > 0 && (

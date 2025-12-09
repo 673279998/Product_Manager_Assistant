@@ -68,7 +68,8 @@ export const DocumentsPage: React.FC = () => {
     try {
       const data = await getDocumentTemplates()
       setTemplates(data)
-    } catch (err) {
+    } catch (err: any) {
+      if (err.code === 'ERR_CANCELED' || err.isCancelled) return
       console.error('Failed to load templates:', err)
       toast.error('加载模板失败')
     }
@@ -91,7 +92,8 @@ export const DocumentsPage: React.FC = () => {
       } else {
         setError('请先在设置页面配置至少一个 LLM 提供商')
       }
-    } catch (err) {
+    } catch (err: any) {
+      if (err.code === 'ERR_CANCELED' || err.isCancelled) return
       console.error('Failed to load LLM providers:', err)
       setError('加载 LLM 提供商失败')
     }
@@ -101,7 +103,8 @@ export const DocumentsPage: React.FC = () => {
     try {
       const response = await getAllProjects()
       setProjects(response.projects)
-    } catch (err) {
+    } catch (err: any) {
+      if (err.code === 'ERR_CANCELED' || err.isCancelled) return
       console.error('Failed to load projects:', err)
     }
   }
@@ -178,6 +181,7 @@ export const DocumentsPage: React.FC = () => {
       setEditContent(document.content)
       setViewMode('edit')
     } catch (err: any) {
+      if (err.code === 'ERR_CANCELED' || err.isCancelled) return
       console.error('Document generation failed:', err)
       setError(err.response?.data?.detail || '文档生成失败，请重试')
       toast.error('生成失败')
@@ -215,6 +219,7 @@ export const DocumentsPage: React.FC = () => {
       )
       setEditingDocument(updated)
     } catch (err: any) {
+      if (err.code === 'ERR_CANCELED' || err.isCancelled) return
       console.error('Save failed:', err)
       toast.error(err) // Pass error object directly
     } finally {

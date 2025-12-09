@@ -492,7 +492,8 @@ const renderInnovationResult = (data: any) => {
         ? data.competitive_advantages.join('; ') 
         : (data.competitive_advantages || data.unique_selling_point),
       innovation_level: data.innovation_score ? `${data.innovation_score}/10` : (data.innovation_level || data.innovation_type),
-      rating: data.innovation_score || data.rating
+      rating: data.innovation_score || data.rating,
+      supporting_data: data.supporting_data
     }]
   }
   
@@ -567,7 +568,7 @@ const renderInnovationResult = (data: any) => {
               </div>
             )}
             
-            {suggestion.key_features && suggestion.key_features.length > 0 && (
+            {(suggestion.key_features && suggestion.key_features.length > 0) ? (
               <div className="mb-4 bg-blue-50 rounded-lg p-3">
                 <p className="text-sm font-semibold text-blue-900 mb-2">🎯 核心特点</p>
                 <ul className="space-y-1.5">
@@ -579,7 +580,16 @@ const renderInnovationResult = (data: any) => {
                   ))}
                 </ul>
               </div>
-            )}
+            ) : suggestion.supporting_data?.raw_response ? (
+              <div className="mb-4 bg-yellow-50 rounded-lg p-3 border border-yellow-200">
+                <p className="text-sm font-semibold text-yellow-900 mb-2 flex items-center gap-2">
+                  <span>⚠️</span> 原始生成结果 (解析不完整)
+                </p>
+                <pre className="text-xs text-gray-700 whitespace-pre-wrap font-mono leading-relaxed overflow-x-auto">
+                  {suggestion.supporting_data.raw_response}
+                </pre>
+              </div>
+            ) : null}
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
               {suggestion.target_audience && (
