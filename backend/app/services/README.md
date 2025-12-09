@@ -1,6 +1,19 @@
-# Analysis Service Documentation
+# Backend Services Documentation
 
-## Overview
+This directory contains the service layer implementation for the application.
+
+## Table of Contents
+- [Analysis Service](#analysis-service)
+- [Document Service](#document-service)
+- [Export/Import Service](#exportimport-service)
+- [History & Favorites](#history--favorites)
+- [Innovation Service](#innovation-service)
+
+---
+
+## Analysis Service
+
+### Overview
 
 The `AnalysisService` provides comprehensive product analysis functionality by integrating LLM and search services. It supports four types of analysis:
 
@@ -9,7 +22,7 @@ The `AnalysisService` provides comprehensive product analysis functionality by i
 3. **Consumer Insights** - Understand target audience needs and preferences
 4. **Ingredient Research** - Research food ingredients and formulation recommendations
 
-## Architecture
+### Architecture
 
 ```
 AnalysisService
@@ -18,9 +31,9 @@ AnalysisService
     └── Database (for storing results)
 ```
 
-## Features
+### Features
 
-### 1. Market Trends Analysis
+#### 1. Market Trends Analysis
 
 Analyzes market trends based on search results and provides structured insights.
 
@@ -66,7 +79,7 @@ Analyzes market trends based on search results and provides structured insights.
 }
 ```
 
-### 2. Competitor Analysis
+#### 2. Competitor Analysis
 
 Analyzes competitor products, strengths, weaknesses, and provides competitive strategies.
 
@@ -116,7 +129,7 @@ Analyzes competitor products, strengths, weaknesses, and provides competitive st
 }
 ```
 
-### 3. Consumer Insights Analysis
+#### 3. Consumer Insights Analysis
 
 Analyzes target audience demographics, psychographics, pain points, and preferences.
 
@@ -170,7 +183,7 @@ Analyzes target audience demographics, psychographics, pain points, and preferen
 }
 ```
 
-### 4. Ingredient Analysis
+#### 4. Ingredient Analysis
 
 Analyzes food ingredients including nutritional properties, applications, allergens, and regulations.
 
@@ -228,183 +241,174 @@ Analyzes food ingredients including nutritional properties, applications, allerg
 }
 ```
 
-## Usage Example
+---
 
-```python
-from app.services import AnalysisService, LLMService, LangChainSearchService, get_langchain_search_service
-from app.models.database import get_db
+## Document Service
 
-# Initialize services
-llm_service = LLMService(llm_config)
-search_service = get_langchain_search_service()  # or LangChainSearchService(mcp_service=mcp_service)
-analysis_service = AnalysisService(llm_service, search_service)
+### Overview
 
-# Perform market trends analysis
-result = await analysis_service.analyze_market_trends(
-    query="2025年健康零食趋势",
-    llm_provider="openai",
-    project_id="project-uuid",
-    db=next(get_db()),
-    search_provider="auto",
-    num_results=10
-)
+文档生成服务提供基于LLM的智能文档生成功能，支持多种文档模板和导出格式。
 
-# Perform competitor analysis
-result = await analysis_service.analyze_competitor(
-    competitor_name="某品牌",
-    llm_provider="anthropic",
-    project_id="project-uuid",
-    db=next(get_db())
-)
+### Features
 
-# Perform consumer insights analysis
-result = await analysis_service.analyze_consumer_insights(
-    target_audience="年轻白领",
-    llm_provider="openai",
-    project_id="project-uuid",
-    db=next(get_db())
-)
+#### 1. 文档模板
 
-# Perform ingredient analysis
-result = await analysis_service.analyze_ingredient(
-    ingredient_name="燕麦",
-    llm_provider="openai",
-    project_id="project-uuid",
-    db=next(get_db())
-)
-```
+系统提供三种预定义文档模板：
 
-## Error Handling
+**产品简报 (product_brief)**
+- **用途**: 简洁的产品概述文档
+- **必需字段**: product_name, category, target_market
+- **包含内容**:
+  - 产品概述
+  - 市场定位
+  - 目标消费者
+  - 核心卖点
+  - 产品特点
+  - 竞争优势
 
-The service raises `AnalysisException` for various error conditions:
+**市场分析报告 (market_analysis)**
+- **用途**: 详细的市场分析文档
+- **必需字段**: market_segment, analysis_focus
+- **包含内容**:
+  - 执行摘要
+  - 市场概况
+  - 市场规模与增长趋势
+  - 消费者洞察
+  - 竞争格局分析
+  - 市场机会与威胁
+  - 战略建议
 
-- **Search Failures**: When search service cannot retrieve results
-- **LLM Failures**: When LLM service fails to generate analysis
-- **Database Failures**: When saving results to database fails
-- **Parsing Failures**: When LLM output cannot be parsed (fallback structure provided)
+**产品规格书 (product_spec)**
+- **用途**: 详细的产品技术规格文档
+- **必需字段**: product_name, product_type
+- **包含内容**:
+  - 产品基本信息
+  - 产品描述
+  - 配方组成
+  - 营养成分
+  - 包装规格
+  - 储存条件
+  - 保质期
+  - 质量标准
+  - 生产工艺要点
 
-Example:
-```python
-from app.services import AnalysisException
+#### 2. 文档生成
 
-try:
-    result = await analysis_service.analyze_market_trends(...)
-except AnalysisException as e:
-    print(f"Analysis failed: {e}")
-```
+使用LLM根据模板和用户提供的数据生成专业文档内容。
 
-## Database Storage
+#### 3. 文档导出
 
-All analysis results are automatically saved to the `analyses` table when a database session is provided:
+支持三种导出格式：
 
-```sql
-CREATE TABLE analyses (
-    id TEXT PRIMARY KEY,
-    project_id TEXT,
-    type TEXT NOT NULL,  -- market_trends, competitor, consumer_insights, ingredient
-    query TEXT NOT NULL,
-    llm_provider TEXT NOT NULL,
-    search_results TEXT,  -- JSON string
-    analysis_result TEXT NOT NULL,  -- JSON string
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
-);
-```
+**Markdown导出**
+- 纯文本格式，易于编辑和版本控制
+- 包含文档标题和生成时间
+- 保留原始Markdown格式
 
-## Prompt Engineering
+**PDF导出**
+- 使用reportlab生成专业PDF文档
+- 支持标题层级和段落格式
+- 适合打印和正式分发
 
-Each analysis type uses carefully crafted prompts that:
+**Word导出**
+- 使用python-docx生成.docx文件
+- 支持标题、段落和格式化
+- 便于进一步编辑
 
-1. **Provide Context**: Explain the role and task to the LLM
-2. **Include Data**: Embed search results for analysis
-3. **Request Structure**: Ask for JSON-formatted output with specific fields
-4. **Ensure Quality**: Request actionable insights based on actual data
+---
 
-The prompts are designed to work well with both OpenAI and Anthropic models.
+## Export/Import Service
 
-## Result Parsing
+### Overview
 
-The service includes robust parsing logic that:
+The Export/Import service provides functionality to backup and restore project data, including all related analyses, innovations, and documents.
 
-1. **Extracts JSON**: Finds JSON content even if wrapped in markdown
-2. **Validates Structure**: Checks for required fields
-3. **Provides Fallback**: Returns a basic structure if parsing fails
-4. **Preserves Raw Text**: Includes original LLM output for debugging
+### Features
 
-## Performance Considerations
+#### 1. Single Project Export
+- Export a complete project with all related data to JSON format
+- Includes: project details, analyses, innovations, and documents
+- Saves to `data/exports/` directory with timestamp
 
-- **Timeout**: Analysis typically completes within 30-60 seconds
-- **Token Usage**: Each analysis uses approximately 1000-2000 tokens
-- **Caching**: Consider caching search results for similar queries
-- **Retry Logic**: LLM service includes automatic retry for transient failures
+#### 2. All Projects Export
+- Export all projects in the database to a single ZIP file
+- Each project is saved as a separate JSON file within the ZIP
+- Useful for complete database backup
 
-## Integration with API
+#### 3. Import with Validation
+- Validate import data before importing
+- Preview what will be imported (project name, counts of related items)
+- Option to overwrite existing projects
 
-The analysis service is designed to be called from FastAPI endpoints:
+#### 4. Data Integrity
+- Preserves all relationships between entities
+- Maintains original IDs and timestamps
+- Validates data structure before import
 
-```python
-from fastapi import APIRouter, Depends
-from sqlalchemy.orm import Session
-from app.models.database import get_db
-from app.schemas import MarketTrendsRequest, AnalysisResponse
+---
 
-router = APIRouter()
+## History & Favorites
 
-@router.post("/api/analysis/market-trends", response_model=AnalysisResponse)
-async def analyze_market_trends(
-    request: MarketTrendsRequest,
-    db: Session = Depends(get_db)
-):
-    # Get services from dependency injection
-    analysis_service = get_analysis_service()
-    
-    result = await analysis_service.analyze_market_trends(
-        query=request.query,
-        llm_provider=request.llm_provider,
-        project_id=request.project_id,
-        db=db,
-        search_provider=request.search_provider,
-        num_results=request.num_results
-    )
-    
-    return result
-```
+### Implemented Features
 
-## Testing
+#### 1. History Recording
 
-Run the test script to verify functionality:
+**Data Models**
+- **History Model**
+  - `id`: Unique identifier (UUID)
+  - `action_type`: Type of action (market_trends, competitor, consumer_insights, ingredient, innovation)
+  - `query`: Search query or input text
+  - `result_id`: Optional reference to the analysis/innovation result
+  - `created_at`: Timestamp
 
-```bash
-cd backend
-python test_analysis_service.py
-```
+**Automatic History Recording**
+History is automatically recorded in the following API endpoints:
+- `/api/analysis/market-trends` → action_type: "market_trends"
+- `/api/analysis/competitor` → action_type: "competitor"
+- `/api/analysis/consumer-insights` → action_type: "consumer_insights"
+- `/api/analysis/ingredient` → action_type: "ingredient"
+- `/api/innovation/generate` → action_type: "innovation"
 
-The test script validates:
-- Service initialization
-- Prompt builders
-- Result parsers
-- Error handling
+#### 2. Favorites Management
 
-## Future Enhancements
+**Data Models**
+- **FavoriteFolder Model**
+  - `id`: Unique identifier (UUID)
+  - `name`: Folder name
+  - `created_at`: Timestamp
+  - Relationship: One-to-many with Favorite
 
-Potential improvements:
+- **Favorite Model**
+  - `id`: Unique identifier (UUID)
+  - `folder_id`: Optional reference to folder (nullable)
+  - `item_type`: Type of favorited item (analysis, innovation, document)
+  - `item_id`: ID of the favorited item
+  - `title`: Display title
+  - `created_at`: Timestamp
+  - Relationship: Many-to-one with FavoriteFolder
 
-1. **Streaming Support**: Stream analysis results as they're generated
-2. **Multi-language**: Support analysis in multiple languages
-3. **Custom Templates**: Allow users to customize analysis prompts
-4. **Comparison Mode**: Compare multiple competitors side-by-side
-5. **Historical Tracking**: Track how trends evolve over time
-6. **Export Formats**: Export analysis to PDF, Word, etc.
+---
 
-## Dependencies
+## Innovation Service
 
-- `sqlalchemy`: Database ORM
-- `openai`: OpenAI API client (via LLMService)
-- `anthropic`: Anthropic API client (via LLMService)
-- `mcp`: MCP client (via SearchService)
+### Overview
 
-## Related Documentation
+The Innovation Service provides AI-powered product innovation suggestion generation for food product managers. It uses LLM services to generate creative product concepts based on category, target market, and constraints.
 
-- [LLM Service](./README_LLM.md)
-- [Search Service](./README_SEARCH.md)
-- [MCP Client](./README_MCP.md)
+### Features
+
+#### 1. Innovation Generation
+- Generate 3-10 creative product concepts
+- Based on product category, target market, and constraints
+- Structured output with detailed descriptions
+- Automatic database persistence
+
+#### 2. Innovation Rating
+- Rate innovations from 1-5 stars
+- Add notes and comments
+- Track innovation evaluation
+
+#### 3. Innovation Management
+- List all innovations
+- Filter by project
+- Retrieve individual innovations

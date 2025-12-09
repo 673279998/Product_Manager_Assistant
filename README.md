@@ -218,6 +218,8 @@ food-product-manager-assistant/
 
 - **[用户手册](docs/USER_GUIDE.md)** - 包含快速入门、配置、部署及常见问题
 - **[LangChain重构指南](docs/LANGCHAIN_MIGRATION_GUIDE.md)** - 架构重构说明
+- **[前端错误处理](docs/ERROR_HANDLING.md)** - 前端错误处理机制说明
+- **[后端服务文档](backend/app/services/README.md)** - 后端服务层详细文档
 - **[环境配置](.env.example)** - 环境变量配置示例
 
 ### 在线API文档
