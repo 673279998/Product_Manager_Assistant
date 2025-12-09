@@ -2,7 +2,7 @@
  * VirtualList - Efficient rendering of large lists using virtual scrolling
  * Only renders visible items plus a buffer for smooth scrolling
  */
-import React, { useState, useEffect, useRef, useCallback } from 'react'
+import React, { useState, useRef, useCallback } from 'react'
 
 interface VirtualListProps<T> {
   items: T[]

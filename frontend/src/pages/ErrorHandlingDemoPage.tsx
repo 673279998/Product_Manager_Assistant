@@ -12,7 +12,7 @@ import { useErrorHandler, useLoadingState, useMultipleLoadingStates } from '../h
 
 export const ErrorHandlingDemoPage: React.FC = () => {
   const toast = useToast()
-  const { handleError } = useErrorHandler({ context: 'ErrorHandlingDemo' })
+  const { handleError } = useErrorHandler()
   const { isLoading, withLoading } = useLoadingState({ minDuration: 500 })
   const multiLoading = useMultipleLoadingStates()
   const [showError, setShowError] = useState(false)

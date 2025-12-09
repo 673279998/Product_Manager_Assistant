@@ -1,6 +1,6 @@
 import React from 'react'
 import { create } from 'zustand'
-import { shouldShowError, getToastErrorMessage } from '../utils/errorHandler'
+import { getToastErrorMessage } from '../utils/errorHandler'
 
 export type ToastType = 'success' | 'error' | 'warning' | 'info'
 

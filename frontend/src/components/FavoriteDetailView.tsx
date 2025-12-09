@@ -31,7 +31,7 @@ export const FavoriteDetailView: React.FC<FavoriteDetailViewProps> = ({ favorite
       action_type: favorite.item_type,
       query: favorite.title,
       result_id: favorite.item_id,
-      result_data: favorite.item_data,
+      result_data: itemData,
       created_at: favorite.created_at,
     }
     
