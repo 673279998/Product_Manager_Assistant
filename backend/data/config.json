@@ -1,1 +1,156 @@
-gAAAAABpKwE64vanTHUho5n1fUgH_F4Q5qEayssEkyvGBsL0AEjmp_G-Mv-Mt1WZIHZ_1nAtzjx3Q4uU3vleeGzqXLViByMBdosNxGCn1yaJX-o8q-8HLSD2hh0msFMZMHf_klxaZ49jpD95jF2Gdv9tC8uE5PHsC8jSEksXObNdFVYxwWhZXb5x0c_eNhlt0IutzXjz5sV6VGqpjK6IpyvCJgnsiirKJ3gwLzKz1s3wl6yKtBcpmPO70UpIz19fjj8UBFTkQ9MweKFmiL0jqPXRYpwuDnTIzQuZssXIf4Ag3AXEnbSBMDmTVwYIlmHSr2Ph7rXr5iyoaTqyU60iiR7EoSQco2HePG0Jp66lsYvJb5CZZXgPUPTdVojxm7ZySoC3aP-QndLFXUswlWkXHAzW8vtHOb-vmgN0qnAyqLGlT2-HaumwevVV6IjToZrm-0SMj09zVcvKmVCSjfhLyVfaCjRZGUmbysaUhZTC-ehZ4RIyQpGHJraWv3V0CIVG9SLIMYWGa1h_x4_3vApGjoVU6XGb1BtCYtqOtSE6lH5YOSb0IiJBDkLwbxkv57ugRr_1Mg68KMED9dX3YVyoT1SgYritDymGCyrgscUVqisVfSmuHT1-tLYW1heLUWjGHuRxOPaO_W6q-wrPOjXf9aFU89gEXQ3uu_P8pEi1gM2x38B4el1Kqu18K7MNZWzI65VFltm8LxnQBQYrLt_meU_T93Y93EObVu4sHF_fuG3Bu50n5fxCTtfH3HFqmelZDJtLp_lgG7dsW6MGrep5e9exyLlc8Gtmde3NP8PtIuwoZxew7qzcKmXrPienALQhRNYtHx5i9WLNzSI2Vs_yaouxRqKlxwioHqrU2Ux83js7O1sxc_Jif231ZCCGXHdOHmY7gPw94_gmtLYjM3KqbPEzsyWKoxZFBGXwp1huQL6T2S8doO_oExY-ongeEzJDVlm1B2iDL1MSnI-hcjOyCkCKKK1IoCMynbWMamNFRh2H4_Pl7cyIxxHtdLhewJiLs9aWcAgmq4p02y38EMy9iVIlBUUtGp2PCl7cwNQbvG9A9_gYEW8Eehb_9tVVyzCWUAZhyR3FJOG3jegjwaIL-Mbc2s5t7Cc-I73NYBWpe86DpaD8th83xnQCsRFdM3nfFnTyBTERdD2WndcUZmye9SzFa4byqGF7RHv5p3jsFR9_ZJmDsFvESGCsLuRqvDUpdKQAy8A7ID9kqfb0uDAOPgu34cY1TfuaEd0kCDljk1RPOg0_ELsAK0fkxUH8zvpknjFNhqyGP4b90pOujRNyNF4mxf4ozt3IPKmXpZ5Q3Z2bPB24HBcQZY2RNwIEKng2znHVXWREDDRV_Y44NLUYUQCbcEaGU83mwd-lBBHIuvey0A8EIp6xNheq_TEuhCvgO0k6sDcYBn-kU781f1p3a2JbrSgjwfzfCE7w5k_5l7vY33nOioSgk5kOBNbTi9wkd-IFC1sao898x2mgxQXZ_yIzaSoAnpPA_63jQXdfbDu54aN3VItyyxsrwImI4UwsYwdzuE2VqSuYKSC4EawoGtaIJ6NbkwrjL3IZKfRARpYIALj_eaidcrNuE_UU_V5L_B72m7RnV3D6cZbkPRLyfII4UKbgnPEd2G_Yvb4l61oaNpiptB6aRp_41Ko6geboCnNzbVyFtw3nMswReO6PkS1fFOhFak3AgrCY87QFyNOOdyyF-pgYR2-suu4bDC2GZRb32u6CJL03AWRa67796-zmLhmv3CvCMxxzngbKPLENOcJv1WZIWBeY_brpsLfy3jumH7bAtUwaN4qAVH1QGvJISh7Nr9bMWjqogqbt3wt_vIi9YDDvk1W1Z9Feo3RoAYWb3aOPSzvdVPmaQZZS1NqcB1-o6NzzXXN2okKeYStv1-a_gnVQR3ZUTbeDVF1qNf6X1m9Od0RDlJVEL7KdlIuRUIrY-fpaNSt8feq9b5VC-jFEWP6IRNhIBh6C_dsuBHpNdHQ-iIj1Nv3x08WdksGscDGvPZ3tmd3LVU8Ydz6vwdvGMLpdeBQwvPf2tr4dZZTaw0NULVFaDApaTtxlvqtT26gmwGKl3btMuOJDDbRK8Wib__1E7exhAU5BzApev24tAWr-agmgHC_-hNZrraU96mwvvlGMBcHwzzGJ_jsLXtVdIzCrJtW9D43sdVUrD4wAtrBuiIYDeBZouVClF9_SU_gKuQ43EhMO9Jdq7BeAR4iBUT8t4rk=
+{
+  "llm_providers": {
+    "无问星穹": {
+      "api_key": "gAAAAABpN5OskvxcHaIQDCkirStqroL6el3G4DbvdI83ld6n8CDQXlTg5RBQXHpQ1GXJwWzEuWvj3pj5udo5ihmuAepKtf81yGiXiFIYYy5xkiEq97kCW2w=",
+      "base_url": "https://cloud.infini-ai.com/maas/v1/",
+      "model": "deepseek-v3.2-exp",
+      "api_type": "openai",
+      "enabled": true,
+      "temperature": 0.7,
+      "max_tokens": 2000,
+      "timeout": 60
+    },
+    "魔搭": {
+      "api_key": "gAAAAABpN5OsyvI4yw9kPKM28ebIkhJc5te3GZgl-gdlEoVnQ2MS2rHClrHAxtmsJ5jrmNRCxlUdi0jZiDG_16bghWP38wycFuuU94c83FWrJtC6OiKk91uKGcsfGisCo3oPFaZBnnUy",
+      "base_url": "https://api-inference.modelscope.cn/v1/",
+      "model": "deepseek-ai/DeepSeek-V3.2-Exp",
+      "api_type": "openai",
+      "enabled": true,
+      "temperature": 0.7,
+      "max_tokens": 2000,
+      "timeout": 60
+    }
+  },
+  "search_providers": {
+    "serpapi": {
+      "api_key": "gAAAAABpN5OsvoX0-sUFT1biTO4Jr2CdDe8dmSMxWjF-sM9L9UFl9mHoL9OZzIr8_zIcAdk6TkzQ53eRFo6U_lREpmDmKWpOvZx_uHxaI4vbfgWEwidbiXo=",
+      "enabled": false
+    },
+    "tavily": {
+      "api_key": "gAAAAABpN5OsJUYFARayHpRQViiEHuem5ZxtHMMiEcEAnBCX9KaMuYamqw17YIsJQyYxYqq71oskeK00_QTLX5Ue6yCzHRjFffjxkvBKdsT0KxPDB8eZgR3tHb2spKWFaSHszIq14sTk",
+      "enabled": true
+    },
+    "duckduckgo": {
+      "enabled": true,
+      "api_key": ""
+    },
+    "wikipedia": {
+      "enabled": true,
+      "api_key": ""
+    },
+    "pubmed": {
+      "enabled": false,
+      "api_key": ""
+    }
+  },
+  "mcp_servers": {
+    "web_search": {
+      "command": "python",
+      "args": [
+        "-c",
+        "import sys; print('Mock web search tool')"
+      ],
+      "env": {},
+      "values": {
+        "name": "web_search",
+        "description": "Web search functionality",
+        "tools": [
+          {
+            "name": "search",
+            "description": "Search the web for information",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Search query"
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        ]
+      },
+      "enabled": true
+    },
+    "wikipedia_search": {
+      "command": "python",
+      "args": [
+        "-c",
+        "import sys; print('Mock Wikipedia search tool')"
+      ],
+      "env": {},
+      "values": {
+        "name": "wikipedia_search",
+        "description": "Wikipedia search functionality",
+        "tools": [
+          {
+            "name": "search",
+            "description": "Search Wikipedia for information",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "query": {
+                  "type": "string",
+                  "description": "Search query"
+                }
+              },
+              "required": [
+                "query"
+              ]
+            }
+          }
+        ]
+      },
+      "enabled": true
+    },
+    "document_analysis": {
+      "command": "python",
+      "args": [
+        "-c",
+        "import sys; print('Mock document analysis tool')"
+      ],
+      "env": {},
+      "values": {
+        "name": "document_analysis",
+        "description": "Document analysis and processing",
+        "tools": [
+          {
+            "name": "analyze",
+            "description": "Analyze document content",
+            "input_schema": {
+              "type": "object",
+              "properties": {
+                "document": {
+                  "type": "string",
+                  "description": "Document content or path"
+                }
+              },
+              "required": [
+                "document"
+              ]
+            }
+          }
+        ]
+      },
+      "enabled": true
+    }
+  },
+  "langchain_settings": {
+    "enable_agents": true,
+    "enable_structured_outputs": true,
+    "enable_retrieval_qa": true,
+    "enable_memory": false,
+    "default_temperature": 0.7,
+    "default_max_tokens": 2000,
+    "max_iterations": 3,
+    "handle_parsing_errors": true,
+    "verbose_logging": false
+  },
+  "default_providers": {
+    "llm": "",
+    "search": "auto"
+  }
+}

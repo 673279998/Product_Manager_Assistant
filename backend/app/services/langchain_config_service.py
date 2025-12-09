@@ -6,11 +6,13 @@ from typing import Dict, Any, Optional, List
 import json
 import logging
 from pathlib import Path
-from cryptography.fernet import Fernet
 import os
 
 # LangChain imports
 from langchain_core.callbacks import BaseCallbackHandler
+
+# Core encryption
+from ..core.encryption import encrypt_value, decrypt_value
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +21,7 @@ class LangChainConfigService:
     Enhanced configuration service for LangChain framework
     
     Features:
-    - Encrypted configuration storage
+    - Encrypted configuration storage (field-level)
     - LangChain-specific settings
     - Provider management with automatic validation
     - Dynamic configuration updates
@@ -34,58 +36,108 @@ class LangChainConfigService:
             config_file_path: Path to configuration file
         """
         if config_file_path is None:
-            # Calculate project root from this file: backend/app/services/langchain_config_service.py
-            PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
-            config_file_path = str(PROJECT_ROOT / "data" / "config.json")
+            # Calculate backend root from this file: backend/app/services/langchain_config_service.py
+            BACKEND_ROOT = Path(__file__).resolve().parent.parent.parent
+            config_file_path = str(BACKEND_ROOT / "data" / "config.json")
             
         self.config_file_path = Path(config_file_path)
         self.config_file_path.parent.mkdir(parents=True, exist_ok=True)
-        
-        # Encryption key management
-        self.encryption_key = self._get_or_create_encryption_key()
-        self.cipher_suite = Fernet(self.encryption_key)
         
         # Load existing configuration
         self.config = self._load_config()
         
         logger.info(f"Initialized LangChain config service: {config_file_path}")
     
-    def _get_or_create_encryption_key(self) -> bytes:
-        """Get or create encryption key for configuration"""
-        key_file = self.config_file_path.parent / ".config_key"
-        
-        if key_file.exists():
-            with open(key_file, 'rb') as f:
-                return f.read()
-        else:
-            # Create new key
-            key = Fernet.generate_key()
-            with open(key_file, 'wb') as f:
-                f.write(key)
-            # Set restrictive permissions
-            os.chmod(key_file, 0o600)
-            return key
-    
     def _load_config(self) -> Dict[str, Any]:
-        """Load configuration from encrypted file"""
+        """Load configuration from file"""
         if not self.config_file_path.exists():
             return self._get_default_config()
         
         try:
-            with open(self.config_file_path, 'rb') as f:
-                encrypted_data = f.read()
+            # Read raw content first
+            with open(self.config_file_path, 'r', encoding='utf-8') as f:
+                content = f.read().strip()
             
-            decrypted_data = self.cipher_suite.decrypt(encrypted_data)
-            config = json.loads(decrypted_data.decode('utf-8'))
+            config = None
+            loaded_content = None
             
+            # Try parsing as JSON first
+            try:
+                loaded_content = json.loads(content)
+                if isinstance(loaded_content, dict):
+                    config = loaded_content
+                elif isinstance(loaded_content, str):
+                    # It's a JSON string, possibly the encrypted blob
+                    content = loaded_content
+            except json.JSONDecodeError:
+                # Not valid JSON, assume it's the raw encrypted blob
+                pass
+            
+            # If config is not set yet, it means we have an encrypted blob (in 'content')
+            if config is None:
+                config = self._decrypt_legacy_config(content)
+            
+            if config is None:
+                # If we still don't have a config, something is wrong
+                logger.error("Failed to parse or decrypt config file")
+                # Try to backup the corrupted/unreadable file
+                try:
+                    backup_path = self.config_file_path.with_suffix('.json.bak')
+                    self.config_file_path.rename(backup_path)
+                    logger.info(f"Backed up unreadable config to {backup_path}")
+                except Exception as e:
+                    logger.error(f"Failed to backup config: {e}")
+                
+                return self._get_default_config()
+
             # Validate and migrate configuration
-            return self._validate_and_migrate_config(config)
+            migrated_config = self._validate_and_migrate_config(config)
+            
+            # If we migrated from legacy format (i.e. we had to decrypt the whole file),
+            # or if the file content was just a string, save the new format immediately
+            if config != migrated_config or isinstance(loaded_content, str) or (loaded_content is None):
+                 self.save_config(migrated_config)
+                 
+            return migrated_config
             
         except Exception as e:
             logger.error(f"Failed to load config: {e}")
             logger.info("Using default configuration")
             return self._get_default_config()
-    
+
+    def _decrypt_legacy_config(self, encrypted_content: str) -> Optional[Dict[str, Any]]:
+        """Attempt to decrypt legacy configuration using .config_key or machine key"""
+        from cryptography.fernet import Fernet
+        
+        # 1. Try .config_key if it exists (Legacy method)
+        config_key_path = self.config_file_path.parent / ".config_key"
+        if config_key_path.exists():
+            try:
+                with open(config_key_path, 'r', encoding='utf-8') as f:
+                    key = f.read().strip()
+                f = Fernet(key.encode())
+                decrypted = f.decrypt(encrypted_content.encode()).decode()
+                return json.loads(decrypted)
+            except Exception as e:
+                logger.warning(f"Failed to decrypt using .config_key: {e}")
+        
+        # 2. Try machine-derived key (New method fallback)
+        try:
+            from ..core.encryption import get_fernet
+            f = get_fernet()
+            decrypted = f.decrypt(encrypted_content.encode()).decode()
+            return json.loads(decrypted)
+        except Exception as e:
+            logger.warning(f"Failed to decrypt using machine key: {e}")
+            
+        return None
+
+    def save_config(self, config: Optional[Dict[str, Any]] = None):
+        """Public method to save config (alias for _save_config but accepts config arg)"""
+        if config:
+            self.config = config
+        self._save_config()
+
     def _validate_and_migrate_config(self, config: Dict[str, Any]) -> Dict[str, Any]:
         """Validate configuration and migrate from old format if needed"""
         default_config = self._get_default_config()
@@ -95,9 +147,14 @@ class LangChainConfigService:
         if "llm_providers" in config:
             for name, provider_config in config["llm_providers"].items():
                 if isinstance(provider_config, dict):
+                    # Decrypt API key if needed
+                    api_key = provider_config.get("api_key", "")
+                    if api_key and api_key.startswith("gAAAAA"):
+                        api_key = decrypt_value(api_key)
+                    
                     # Ensure provider has required fields for LangChain
                     migrated_provider = {
-                        "api_key": provider_config.get("api_key", ""),
+                        "api_key": api_key,
                         "base_url": provider_config.get("base_url", ""),
                         "model": provider_config.get("model", ""),
                         "api_type": provider_config.get("api_type", "openai"),
@@ -110,7 +167,18 @@ class LangChainConfigService:
         
         # Migrate search providers
         if "search_providers" in config:
-            migrated_config["search_providers"].update(config["search_providers"])
+            for name, provider_config in config["search_providers"].items():
+                if isinstance(provider_config, dict):
+                    # Decrypt API key if needed
+                    api_key = provider_config.get("api_key", "")
+                    if api_key and api_key.startswith("gAAAAA"):
+                        api_key = decrypt_value(api_key)
+                    
+                    migrated_provider = provider_config.copy()
+                    migrated_provider["api_key"] = api_key
+                    migrated_config["search_providers"][name] = migrated_provider
+                else:
+                    migrated_config["search_providers"][name] = provider_config
         
         # Migrate MCP servers
         if "mcp_servers" in config:
@@ -165,25 +233,33 @@ class LangChainConfigService:
             return obj
     
     def _save_config(self):
-        """Save configuration to encrypted file"""
+        """Save configuration to file"""
         try:
-            # Ensure configuration is serializable
-            serializable_config = self._ensure_serializable(self.config)
-            config_json = json.dumps(serializable_config, indent=2, ensure_ascii=False)
-            encrypted_data = self.cipher_suite.encrypt(config_json.encode('utf-8'))
+            # Create a copy for saving (encrypt sensitive values)
+            config_to_save = self.config.copy()
             
-            # Write to temporary file first
-            temp_file = self.config_file_path.with_suffix('.tmp')
-            with open(temp_file, 'wb') as f:
-                f.write(encrypted_data)
+            # Encrypt LLM provider API keys
+            if "llm_providers" in config_to_save:
+                # Need deep copy to avoid modifying in-memory config
+                config_to_save["llm_providers"] = json.loads(json.dumps(config_to_save["llm_providers"]))
+                for provider in config_to_save["llm_providers"].values():
+                    if "api_key" in provider and provider["api_key"]:
+                        provider["api_key"] = encrypt_value(provider["api_key"])
             
-            # Atomic move
-            temp_file.replace(self.config_file_path)
+            # Encrypt search provider API keys
+            if "search_providers" in config_to_save:
+                config_to_save["search_providers"] = json.loads(json.dumps(config_to_save["search_providers"]))
+                for provider in config_to_save["search_providers"].values():
+                    if "api_key" in provider and provider["api_key"]:
+                        provider["api_key"] = encrypt_value(provider["api_key"])
             
-            logger.debug("Configuration saved successfully")
+            with open(self.config_file_path, 'w', encoding='utf-8') as f:
+                json.dump(config_to_save, f, indent=2, ensure_ascii=False)
+                
+            logger.info("Configuration saved successfully")
             
         except Exception as e:
-            logger.error(f"Failed to save config: {e}")
+            logger.error(f"Error saving config: {e}")
             raise
     
     def add_langchain_llm_provider(

@@ -42,9 +42,9 @@ class LangChainIntegrationService:
             config_file_path: Path to configuration file
         """
         if config_file_path is None:
-             # Calculate project root from this file: backend/app/services/langchain_integration_service.py
-            PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
-            config_file_path = str(PROJECT_ROOT / "data" / "config.json")
+             # Calculate backend root from this file: backend/app/services/langchain_integration_service.py
+            BACKEND_ROOT = Path(__file__).resolve().parent.parent.parent
+            config_file_path = str(BACKEND_ROOT / "data" / "config.json")
             
         self.config_file_path = config_file_path
         self.initialized = False
@@ -399,7 +399,7 @@ class LangChainIntegrationService:
 # Global integration service instance
 _langchain_integration_service: Optional[LangChainIntegrationService] = None
 
-def get_langchain_integration_service(config_file_path: str = "./data/config.json") -> LangChainIntegrationService:
+def get_langchain_integration_service(config_file_path: str = None) -> LangChainIntegrationService:
     """
     Get or create global LangChain integration service instance
     
@@ -416,7 +416,7 @@ def get_langchain_integration_service(config_file_path: str = "./data/config.jso
     
     return _langchain_integration_service
 
-async def initialize_langchain_services(config_file_path: str = "./data/config.json"):
+async def initialize_langchain_services(config_file_path: str = None):
     """
     Initialize all LangChain services
     
