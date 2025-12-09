@@ -66,10 +66,10 @@ def decrypt_value(encrypted_value: str) -> str:
         fernet = get_fernet()
         decrypted = fernet.decrypt(encrypted_value.encode())
         return decrypted.decode()
-    except Exception as e:
-        # If decryption fails, return empty string
-        # This can happen if the value wasn't encrypted or key changed
-        # Log the error for debugging but continue gracefully
-        import logging
-        logging.warning(f"Failed to decrypt value: {e}")
+    except Exception as e:
+        # If decryption fails, return empty string
+        # This can happen if the value wasn't encrypted or key changed
+        # Log the error for debugging but continue gracefully
+        import logging
+        logging.warning(f"Failed to decrypt value: {e}")
         return ""

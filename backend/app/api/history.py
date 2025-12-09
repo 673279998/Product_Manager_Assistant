@@ -58,7 +58,9 @@ async def get_history(
         )
         
     except Exception as e:
+        import traceback
         logger.error(f"Error getting history: {e}")
+        traceback.print_exc()
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Failed to get history: {str(e)}"
