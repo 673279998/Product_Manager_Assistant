@@ -7,7 +7,7 @@ import { useToast } from '../components/Toast'
 import { AddToFavoriteButton } from '../components/AddToFavoriteButton'
 import { getAllProjects } from '../services/projectService'
 import { getLLMProviders } from '../services/configService'
-import { generateInnovations, rateInnovation } from '../services/innovationService'
+import { generateInnovations } from '../services/innovationService'
 import type { InnovationSuggestion } from '../types/innovation'
 import type { Project } from '../types/project'
 

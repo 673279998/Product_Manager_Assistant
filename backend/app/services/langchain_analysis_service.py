@@ -845,6 +845,12 @@ class LangChainAnalysisService:
         provider_name = llm_provider or self.llm_service.default_provider
         
         # 2. Build prompt with strict JSON output requirement
+        # Use double braces {{ }} to escape JSON schema in format instructions if needed,
+        # but here we just need to ensure the template itself doesn't have unescaped braces 
+        # that look like variables unless they ARE variables.
+        # The previous error "Input to ChatPromptTemplate is missing variables..." suggests
+        # that format_instructions or other parts contained { } that were interpreted as variables.
+        
         prompt_template = """你是一位资深的产品创新顾问。请为以下需求生成一份结构化的创新提案：
 
 产品类别: {product_category}
@@ -893,10 +899,30 @@ class LangChainAnalysisService:
             logger.warning(f"Structured output failed, trying fallback text parsing: {e}")
             
             # Fallback: Create text-only prompt without format instructions
-            text_prompt_template = prompt_template.replace(
-                "\n\n{format_instructions}", 
-                ""
-            ) + "\n\n请输出JSON格式。"
+            # We explicitly remove format_instructions to avoid the variable error
+            text_prompt_template = """你是一位资深的产品创新顾问。请为以下需求生成一份结构化的创新提案：
+
+产品类别: {product_category}
+目标市场: {target_market}
+创新类型: {innovation_type}
+
+约束条件:
+{constraints}
+
+灵感来源:
+{inspiration_sources}
+
+请输出一份JSON格式的创新提案，包含以下字段：
+- title (创新名称)
+- description (详细描述)
+- features (核心功能列表)
+- target_audience (目标人群)
+- innovation_score (创新评分 1-10)
+- market_potential (市场潜力分析)
+- feasibility_score (可行性评分 1-10)
+- competitive_advantages (竞争优势列表)
+
+请直接输出JSON字符串，不要包含markdown代码块标记。"""
             
             # Fallback: Use text output parser and parse manually
             text_chain = self._build_analysis_chain(
@@ -911,6 +937,9 @@ class LangChainAnalysisService:
                 "constraints": "\\n".join(f"- {c}" for c in constraints) if constraints else "None",
                 "inspiration_sources": "\\n".join(f"- {s}" for s in inspiration_sources) if inspiration_sources else "None"
             })
+            
+            # LOGGING: Log the full raw response as requested
+            logger.info(f"LLM Raw Output (Fallback): {text_result}")
             
             # Try to extract JSON from text response
             try:
@@ -932,6 +961,26 @@ class LangChainAnalysisService:
                     json_str = clean_text[json_start:json_end]
                     parsed = json.loads(json_str)
                     
+                    # Normalize structure if the LLM returned nested JSON (like in the screenshot)
+                    # Screenshot shows: {"创新提案": {"产品名称": "...", ...}}
+                    if "创新提案" in parsed and isinstance(parsed["创新提案"], dict):
+                        inner = parsed["创新提案"]
+                        # Map inner fields to expected fields
+                        parsed = {
+                            "title": inner.get("产品名称") or inner.get("title") or inner.get("name"),
+                            "description": inner.get("方案描述") or inner.get("description") or inner.get("核心概念"),
+                            "features": inner.get("功能细分") or inner.get("features") or inner.get("主要创新点") or [],
+                            "target_audience": inner.get("目标用户画像") or inner.get("target_audience") or target_market,
+                            "innovation_score": inner.get("innovation_score", 8.0),
+                            "market_potential": inner.get("market_potential", "高"),
+                            "feasibility_score": inner.get("feasibility_score", 8.0),
+                            "competitive_advantages": inner.get("清洁标签") or inner.get("competitive_advantages") or [],
+                            **parsed # Keep other top-level fields if any
+                        }
+                        # Remove the wrapper key
+                        if "创新提案" in parsed:
+                            del parsed["创新提案"]
+
                     # Add required fields
                     parsed["innovation_id"] = f"inn_{datetime.now().strftime('%Y%m%d%H%M%S')}"
                     
