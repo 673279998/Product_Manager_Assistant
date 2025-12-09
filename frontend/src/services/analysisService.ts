@@ -20,7 +20,7 @@ export const analyzeMarketTrends = async (
 export const analyzeCompetitor = async (
   request: CompetitorAnalysisRequest
 ): Promise<AnalysisResponse> => {
-  const response = await apiClient.post<AnalysisResponse>('/api/analysis/competitor', request)
+  const response = await apiClient.post<AnalysisResponse>('/api/analysis/competitor-analysis', request)
   return response.data
 }
 
@@ -34,6 +34,6 @@ export const analyzeConsumerInsights = async (
 export const analyzeIngredient = async (
   request: IngredientAnalysisRequest
 ): Promise<AnalysisResponse> => {
-  const response = await apiClient.post<AnalysisResponse>('/api/analysis/ingredient', request)
+  const response = await apiClient.post<AnalysisResponse>('/api/analysis/ingredient-analysis', request)
   return response.data
 }

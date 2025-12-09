@@ -582,6 +582,245 @@ class LangChainAnalysisService:
                 "raw_text": analysis_text
             }
 
+    async def analyze_consumer_insights(
+        self,
+        target_audience: str,
+        llm_provider: str,
+        project_id: Optional[str] = None,
+        db: Optional[Session] = None,
+        search_provider: str = "auto",
+        num_results: int = 10,
+        mcp_servers: Optional[List[str]] = None,
+        use_structured_output: bool = True
+    ) -> Dict[str, Any]:
+        """
+        Consumer insights analysis using LangChain
+        
+        Args:
+            target_audience: Target audience description
+            llm_provider: LLM provider to use
+            project_id: Optional project ID
+            db: Optional database session
+            search_provider: Search provider
+            num_results: Number of search results
+            mcp_servers: Optional MCP servers
+            use_structured_output: Whether to use structured output
+            
+        Returns:
+            Consumer insights analysis result
+        """
+        logger.info(f"Starting consumer insights analysis for: {target_audience}")
+        
+        try:
+            # Step 1: Enhanced search
+            search_kwargs = {}
+            if mcp_servers:
+                search_kwargs["mcp_servers"] = mcp_servers
+            
+            search_results = await self.search_service.search(
+                query=f"{target_audience} 消费者 需求 偏好 购买行为 食品",
+                provider=search_provider,
+                num_results=num_results,
+                **search_kwargs
+            )
+            
+            if not search_results:
+                raise LangChainLLMException("未找到目标人群相关数据")
+            
+            # Step 2: Prepare context
+            context = self.search_service.format_results_for_llm(search_results)
+            
+            # Step 3: Create analysis chain
+            system_prompt = """
+            你是一位资深的消费者洞察分析师。请基于提供的搜索结果，对目标人群进行深入的消费者洞察分析。
+            
+            请提供结构化的消费者洞察报告，包含以下部分：
+            1. 人口统计特征 (demographics)
+            2. 心理特征与生活方式 (psychographics)
+            3. 痛点与需求 (pain_points)
+            4. 产品偏好 (preferences)
+            5. 产品开发建议 (product_recommendations)
+            
+            请基于搜索结果提供具体、可操作的洞察。
+            """
+            
+            if use_structured_output:
+                chain = self._build_retrieval_analysis_chain(
+                    provider_name=llm_provider,
+                    system_prompt=system_prompt,
+                    output_model=ConsumerInsights
+                )
+            else:
+                chain = self._build_retrieval_analysis_chain(
+                    provider_name=llm_provider,
+                    system_prompt=system_prompt
+                )
+            
+            # Step 4: Execute analysis
+            result = await chain.ainvoke({
+                "system_prompt": system_prompt,
+                "input": target_audience,
+                "context": context
+            })
+            
+            # Step 5: Prepare enhanced result
+            if use_structured_output and isinstance(result, ConsumerInsights):
+                analysis_dict = result.dict()
+            else:
+                analysis_dict = self._parse_string_analysis(result)
+            
+            enhanced_result = {
+                "id": None,
+                "type": "consumer_insights_langchain",
+                "query": target_audience,
+                "search_results": [r.to_dict() for r in search_results],
+                "analysis": analysis_dict,
+                "chain_used": "consumer_insights_retrieval_analysis",
+                "structured_output": use_structured_output,
+                "provider": llm_provider,
+                "created_at": datetime.utcnow().isoformat()
+            }
+            
+            # Step 6: Save to database if session provided
+            if db:
+                analysis_record = self._save_analysis_to_db(
+                    db=db,
+                    project_id=project_id,
+                    analysis_type="consumer_insights_langchain",
+                    query=target_audience,
+                    llm_provider=llm_provider,
+                    search_results=[r.to_dict() for r in search_results],
+                    analysis_result=analysis_dict
+                )
+                enhanced_result["id"] = analysis_record.id
+            
+            logger.info("Consumer insights analysis completed successfully")
+            return enhanced_result
+            
+        except Exception as e:
+            logger.error(f"Consumer insights analysis failed: {e}")
+            raise LangChainLLMException(f"Consumer insights analysis failed: {str(e)}")
+
+    async def analyze_ingredients(
+        self,
+        ingredient_name: str,
+        llm_provider: str,
+        project_id: Optional[str] = None,
+        db: Optional[Session] = None,
+        search_provider: str = "auto",
+        num_results: int = 10,
+        mcp_servers: Optional[List[str]] = None,
+        use_structured_output: bool = True
+    ) -> Dict[str, Any]:
+        """
+        Ingredient analysis using LangChain
+        
+        Args:
+            ingredient_name: Name of ingredient to analyze
+            llm_provider: LLM provider to use
+            project_id: Optional project ID
+            db: Optional database session
+            search_provider: Search provider
+            num_results: Number of search results
+            mcp_servers: Optional MCP servers
+            use_structured_output: Whether to use structured output
+            
+        Returns:
+            Ingredient analysis result
+        """
+        logger.info(f"Starting ingredient analysis for: {ingredient_name}")
+        
+        try:
+            # Step 1: Enhanced search
+            search_kwargs = {}
+            if mcp_servers:
+                search_kwargs["mcp_servers"] = mcp_servers
+            
+            search_results = await self.search_service.search(
+                query=f"{ingredient_name} 成分 营养 功能 配方 法规 过敏原",
+                provider=search_provider,
+                num_results=num_results,
+                **search_kwargs
+            )
+            
+            if not search_results:
+                raise LangChainLLMException("未找到成分相关信息")
+            
+            # Step 2: Prepare context
+            context = self.search_service.format_results_for_llm(search_results)
+            
+            # Step 3: Create analysis chain
+            system_prompt = """
+            你是一位资深的食品配方师和成分专家。请基于以下搜索结果，对指定食品成分进行全面的分析。
+            
+            请提供结构化的成分分析报告，包含以下部分：
+            1. 成分基本信息 (basic_info)
+            2. 营养与功能特性 (properties)
+            3. 应用场景 (applications)
+            4. 配方建议 (formulation_recommendations)
+            5. 过敏原信息 (allergen_info)
+            6. 法规限制 (regulatory_info)
+            
+            请确保信息准确、全面，特别注意过敏原和法规信息的准确性。
+            """
+            
+            if use_structured_output:
+                chain = self._build_retrieval_analysis_chain(
+                    provider_name=llm_provider,
+                    system_prompt=system_prompt,
+                    output_model=IngredientAnalysis
+                )
+            else:
+                chain = self._build_retrieval_analysis_chain(
+                    provider_name=llm_provider,
+                    system_prompt=system_prompt
+                )
+            
+            # Step 4: Execute analysis
+            result = await chain.ainvoke({
+                "system_prompt": system_prompt,
+                "input": ingredient_name,
+                "context": context
+            })
+            
+            # Step 5: Prepare enhanced result
+            if use_structured_output and isinstance(result, IngredientAnalysis):
+                analysis_dict = result.dict()
+            else:
+                analysis_dict = self._parse_string_analysis(result)
+            
+            enhanced_result = {
+                "id": None,
+                "type": "ingredient_langchain",
+                "query": ingredient_name,
+                "search_results": [r.to_dict() for r in search_results],
+                "analysis": analysis_dict,
+                "chain_used": "ingredient_retrieval_analysis",
+                "structured_output": use_structured_output,
+                "provider": llm_provider,
+                "created_at": datetime.utcnow().isoformat()
+            }
+            
+            # Step 6: Save to database if session provided
+            if db:
+                analysis_record = self._save_analysis_to_db(
+                    db=db,
+                    project_id=project_id,
+                    analysis_type="ingredient_langchain",
+                    query=ingredient_name,
+                    llm_provider=llm_provider,
+                    search_results=[r.to_dict() for r in search_results],
+                    analysis_result=analysis_dict
+                )
+                enhanced_result["id"] = analysis_record.id
+            
+            logger.info("Ingredient analysis completed successfully")
+            return enhanced_result
+            
+        except Exception as e:
+            logger.error(f"Ingredient analysis failed: {e}")
+            raise LangChainLLMException(f"Ingredient analysis failed: {str(e)}")
+
     async def generate_innovation(
         self,
         product_category: str,

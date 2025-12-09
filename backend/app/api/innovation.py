@@ -125,7 +125,10 @@ async def generate_innovation(
             innovation_service.generate_innovation(
                 product_category=request.product_category,
                 target_market=request.target_market,
+                innovation_type=request.innovation_type,
                 constraints=request.constraints,
+                inspiration_sources=request.inspiration_sources,
+                innovation_depth=request.innovation_depth,
                 llm_provider=request.llm_provider
             ),
             timeout=INNOVATION_TIMEOUT
@@ -136,7 +139,7 @@ async def generate_innovation(
             db=db,
             user_id=getattr(request, 'user_id', 'anonymous'),
             request_data=request_data,
-            response_data=result.dict()
+            response_data=result
         )
         
         # Convert to response format
@@ -202,18 +205,11 @@ async def rate_innovation(
         
         # Convert to response format
         return InnovationRateResponse(
-            success=True,
             innovation_id=request.innovation_id,
-            overall_score=result.get("overall_score"),
-            criteria_scores=result.get("criteria_scores", {}),
-            strengths=result.get("strengths", []),
-            weaknesses=result.get("weaknesses", []),
-            recommendations=result.get("recommendations", []),
-            market_fit_score=result.get("market_fit_score"),
-            feasibility_score=result.get("feasibility_score"),
-            innovation_score=result.get("innovation_score"),
-            risk_factors=result.get("risk_factors", []),
-            improvement_areas=result.get("improvement_areas", [])
+            rating_score=result.get("rating_score", 0.0),
+            detailed_ratings=result.get("detailed_ratings", {}),
+            analysis=result.get("analysis", ""),
+            suggestions=result.get("suggestions", [])
         )
         
     except asyncio.TimeoutError:

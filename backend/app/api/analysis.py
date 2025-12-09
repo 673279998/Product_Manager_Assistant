@@ -187,11 +187,13 @@ async def analyze_competitors(
         
         # Perform competitor analysis using LangChain
         result = await asyncio.wait_for(
-            analysis_service.analyze_competitors(
-                competitors=request.competitors,
-                product_category=request.product_category,
-                analysis_areas=request.analysis_areas,
-                competitive_landscape=request.competitive_landscape
+            analysis_service.analyze_competitor_advanced(
+                competitor_name=request.competitor_name,
+                llm_provider=request.llm_provider,
+                project_id=request.project_id,
+                db=db,
+                search_provider=request.search_provider,
+                num_results=request.num_results
             ),
             timeout=ANALYSIS_TIMEOUT
         )
@@ -202,17 +204,17 @@ async def analyze_competitors(
             user_id=getattr(request, 'user_id', 'anonymous'),
             analysis_type="competitor_analysis",
             request_data=request_data,
-            response_data=result.dict()
+            response_data=result
         )
         
-        # Convert to response format
+        # Convert to response format - result is already a dict from langchain service
         return AnalysisResponse(
-            success=True,
-            analysis_type="competitor_analysis",
-            result=result.dict(),
-            insights=result.insights,
-            confidence_score=result.confidence_score,
-            data_sources=result.data_sources
+            id=result.get("id"),
+            type=result.get("type", "competitor_analysis"),
+            query=result.get("query", request.competitor_name),
+            search_results=result.get("search_results", []),
+            analysis=result.get("analysis", {}),
+            created_at=result.get("created_at", "")
         )
         
     except asyncio.TimeoutError:
@@ -248,9 +250,12 @@ async def analyze_consumer_insights(
         result = await asyncio.wait_for(
             analysis_service.analyze_consumer_insights(
                 target_audience=request.target_audience,
-                product_category=request.product_category,
-                research_areas=request.research_areas,
-                demographic_focus=request.demographic_focus
+                llm_provider=request.llm_provider,
+                project_id=request.project_id,
+                db=db,
+                search_provider=request.search_provider,
+                num_results=request.num_results,
+                mcp_servers=request.mcp_servers
             ),
             timeout=ANALYSIS_TIMEOUT
         )
@@ -261,17 +266,17 @@ async def analyze_consumer_insights(
             user_id=getattr(request, 'user_id', 'anonymous'),
             analysis_type="consumer_insights",
             request_data=request_data,
-            response_data=result.dict()
+            response_data=result
         )
         
-        # Convert to response format
+        # Convert to response format - result is already a dict from langchain service
         return AnalysisResponse(
-            success=True,
-            analysis_type="consumer_insights",
-            result=result.dict(),
-            insights=result.insights,
-            confidence_score=result.confidence_score,
-            data_sources=result.data_sources
+            id=result.get("id"),
+            type=result.get("type", "consumer_insights"),
+            query=result.get("query", request.target_audience),
+            search_results=result.get("search_results", []),
+            analysis=result.get("analysis", {}),
+            created_at=result.get("created_at", "")
         )
         
     except asyncio.TimeoutError:
@@ -306,10 +311,13 @@ async def analyze_ingredients(
         # Perform ingredient analysis using LangChain
         result = await asyncio.wait_for(
             analysis_service.analyze_ingredients(
-                ingredients=request.ingredients,
-                analysis_type=request.analysis_type,
-                market_context=request.market_context,
-                regulatory_framework=request.regulatory_framework
+                ingredient_name=request.ingredient_name,
+                llm_provider=request.llm_provider,
+                project_id=request.project_id,
+                db=db,
+                search_provider=request.search_provider,
+                num_results=request.num_results,
+                mcp_servers=request.mcp_servers
             ),
             timeout=ANALYSIS_TIMEOUT
         )
@@ -320,17 +328,17 @@ async def analyze_ingredients(
             user_id=getattr(request, 'user_id', 'anonymous'),
             analysis_type="ingredient_analysis",
             request_data=request_data,
-            response_data=result.dict()
+            response_data=result
         )
         
-        # Convert to response format
+        # Convert to response format - result is already a dict from langchain service
         return AnalysisResponse(
-            success=True,
-            analysis_type="ingredient_analysis",
-            result=result.dict(),
-            insights=result.insights,
-            confidence_score=result.confidence_score,
-            data_sources=result.data_sources
+            id=result.get("id"),
+            type=result.get("type", "ingredient_analysis"),
+            query=result.get("query", request.ingredient_name),
+            search_results=result.get("search_results", []),
+            analysis=result.get("analysis", {}),
+            created_at=result.get("created_at", "")
         )
         
     except asyncio.TimeoutError:
