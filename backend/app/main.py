@@ -63,6 +63,7 @@ app.include_router(export_import_router)
 @app.on_event("startup")
 async def startup_event():
     """Initialize database tables and LangChain services on application startup"""
+    # Trigger reload check
     # Initialize database
     init_db()
     

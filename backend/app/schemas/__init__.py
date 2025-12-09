@@ -41,7 +41,6 @@ from .analysis import (
     AnalysisListResponse,
 )
 from .innovation import (
-    InnovationSuggestion,
     InnovationGenerateRequest,
     InnovationGenerateResponse,
     InnovationRateRequest,
@@ -122,7 +121,6 @@ __all__ = [
     "IngredientAnalysisRequest",
     "AnalysisResponse",
     "AnalysisListResponse",
-    "InnovationSuggestion",
     "InnovationGenerateRequest",
     "InnovationGenerateResponse",
     "InnovationRateRequest",

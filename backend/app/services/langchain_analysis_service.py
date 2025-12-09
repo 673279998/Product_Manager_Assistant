@@ -72,6 +72,28 @@ class IngredientAnalysis(BaseModel):
     allergen_info: Dict[str, Any] = Field(description="Allergen information and labeling requirements")
     regulatory_info: Dict[str, str] = Field(description="Regulatory information and compliance")
 
+class InnovationAnalysis(BaseModel):
+    """Structured innovation analysis output from LLM"""
+    title: str = Field(description="Title of the innovation")
+    description: str = Field(description="Detailed description of the innovation")
+    features: List[str] = Field(description="Key features of the innovation")
+    market_potential: str = Field(description="Analysis of market potential")
+    feasibility_score: float = Field(description="Feasibility score (0-10)")
+    innovation_score: float = Field(description="Innovation score (0-10)")
+    target_audience: str = Field(description="Target audience description")
+    estimated_timeline: str = Field(description="Estimated development timeline")
+    required_resources: List[str] = Field(description="List of required resources")
+    competitive_advantages: List[str] = Field(description="Competitive advantages")
+    next_steps: List[str] = Field(description="Recommended next steps")
+    supporting_data: Dict[str, Any] = Field(description="Supporting data and rationale")
+
+class InnovationRating(BaseModel):
+    """Structured innovation rating output from LLM"""
+    rating_score: float = Field(description="Overall rating score (0-10)")
+    detailed_ratings: Dict[str, float] = Field(description="Detailed ratings for each criterion")
+    analysis: str = Field(description="Detailed analysis and feedback")
+    suggestions: List[str] = Field(description="Suggestions for improvement")
+
 class LangChainAnalysisService:
     """
     LangChain-enhanced analysis service with advanced chain orchestration
@@ -559,6 +581,107 @@ class LangChainAnalysisService:
                 "structure": "parse_error",
                 "raw_text": analysis_text
             }
+
+    async def generate_innovation(
+        self,
+        product_category: str,
+        target_market: str,
+        innovation_type: str,
+        constraints: List[str],
+        inspiration_sources: List[str],
+        innovation_depth: str
+    ) -> Dict[str, Any]:
+        """
+        Generate innovation proposals using LangChain
+        """
+        # 1. Select provider
+        provider_name = self.llm_service.default_provider
+        
+        # 2. Build prompt
+        prompt_template = """
+        You are an expert Product Innovation Consultant.
+        Your task is to generate a {innovation_depth} innovation for the {product_category} category, targeting {target_market}.
+        
+        Innovation Type: {innovation_type}
+        
+        Constraints:
+        {constraints}
+        
+        Inspiration Sources:
+        {inspiration_sources}
+        
+        Please provide a detailed, structured innovation proposal.
+        Focus on feasibility, market potential, and clear differentiation.
+        """
+        
+        # 3. Build chain
+        chain = self._build_analysis_chain(
+            provider_name=provider_name,
+            prompt_template=prompt_template,
+            output_model=InnovationAnalysis
+        )
+        
+        # 4. Execute
+        result = await chain.ainvoke({
+            "product_category": product_category,
+            "target_market": target_market,
+            "innovation_type": innovation_type,
+            "innovation_depth": innovation_depth,
+            "constraints": "\\n".join(f"- {c}" for c in constraints) if constraints else "None",
+            "inspiration_sources": "\\n".join(f"- {s}" for s in inspiration_sources) if inspiration_sources else "None"
+        })
+        
+        # 5. Add ID and other fields
+        result_dict = result.dict()
+        result_dict["innovation_id"] = f"inn_{datetime.now().strftime('%Y%m%d%H%M%S')}"
+        
+        return result_dict
+
+    async def rate_innovation(
+        self,
+        innovation_id: str,
+        innovation_content: Dict[str, Any],
+        evaluation_criteria: List[str],
+        market_context: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """
+        Rate an innovation proposal
+        """
+        provider_name = self.llm_service.default_provider
+        
+        prompt_template = """
+        You are an expert Product Validator.
+        Please evaluate the following innovation proposal based on the provided criteria.
+        
+        Innovation Title: {title}
+        Description: {description}
+        
+        Evaluation Criteria:
+        {criteria}
+        
+        Market Context:
+        {market_context}
+        
+        Provide a fair, objective rating with constructive feedback.
+        """
+        
+        chain = self._build_analysis_chain(
+            provider_name=provider_name,
+            prompt_template=prompt_template,
+            output_model=InnovationRating
+        )
+        
+        result = await chain.ainvoke({
+            "title": innovation_content.get("title", "Untitled"),
+            "description": innovation_content.get("description", "No description"),
+            "criteria": "\\n".join(f"- {c}" for c in evaluation_criteria) if evaluation_criteria else "- Feasibility\\n- Market Potential\\n- Innovation",
+            "market_context": market_context or "General market context"
+        })
+        
+        result_dict = result.dict()
+        result_dict["innovation_id"] = innovation_id
+        
+        return result_dict
     
     def _save_analysis_to_db(
         self,
@@ -615,6 +738,12 @@ def get_langchain_analysis_service(
         LangChainAnalysisService instance
     """
     global _langchain_analysis_service
+    
+    # Check for stale instance (missing new methods)
+    if _langchain_analysis_service is not None:
+        if not hasattr(_langchain_analysis_service, 'generate_innovation'):
+            logger.warning("Detected stale LangChainAnalysisService instance. Re-initializing.")
+            _langchain_analysis_service = None
     
     if _langchain_analysis_service is None:
         _langchain_analysis_service = LangChainAnalysisService(

@@ -22,10 +22,12 @@ export const InnovationPage: React.FC = () => {
   // Form state
   const [category, setCategory] = useState('')
   const [targetMarket, setTargetMarket] = useState('')
+  const [innovationType, setInnovationType] = useState('incremental')
+  const [inspirationSources, setInspirationSources] = useState('')
   const [constraints, setConstraints] = useState('')
   const [selectedProvider, setSelectedProvider] = useState('')
   const [selectedProjectId, setSelectedProjectId] = useState<string | undefined>(undefined)
-  const [numSuggestions, setNumSuggestions] = useState(3)
+  const [numSuggestions, setNumSuggestions] = useState(1) // Default to 1 as backend generates one at a time
 
   // Rating modal state
   const [ratingModalOpen, setRatingModalOpen] = useState(false)
@@ -107,17 +109,42 @@ export const InnovationPage: React.FC = () => {
         .map(c => c.trim())
         .filter(c => c.length > 0)
 
+      const inspirationList = inspirationSources
+        .split(',')
+        .map(s => s.trim())
+        .filter(s => s.length > 0)
+
       const response = await generateInnovations({
-        category: category.trim(),
+        product_category: category.trim(),
         target_market: targetMarket.trim(),
+        innovation_type: innovationType,
         constraints: constraintsList.length > 0 ? constraintsList : undefined,
-        llm_provider: selectedProvider,
-        project_id: selectedProjectId,
-        num_suggestions: numSuggestions
+        inspiration_sources: inspirationList.length > 0 ? inspirationList : undefined,
+        // llm_provider: selectedProvider, // Backend uses default provider or we need to pass it differently if supported
+        // project_id: selectedProjectId,
+        // num_suggestions: numSuggestions 
       })
 
-      setSuggestions(response.suggestions)
-      toast.success(`成功生成 ${response.suggestions.length} 个创新建议`)
+      // Adapter for new response format to old suggestions list
+      // The backend returns a single innovation in the response root
+      const newSuggestion: InnovationSuggestion = {
+        id: response.innovation_id,
+        title: response.title || '未命名创新',
+        description: response.description || '',
+        features: response.features || [],
+        target_audience: response.target_audience,
+        rating: response.innovation_score, // Use innovation_score as rating
+        notes: response.market_potential, // Use market_potential as notes/context
+        created_at: new Date().toISOString(),
+        market_potential: response.market_potential,
+        feasibility_score: response.feasibility_score,
+        innovation_score: response.innovation_score,
+        selling_points: response.competitive_advantages, // Map competitive_advantages to selling_points
+        challenges: [] // New backend doesn't provide explicit challenges list yet
+      }
+
+      setSuggestions([newSuggestion])
+      toast.success(`成功生成创新建议`)
     } catch (err: any) {
       // Check if this is a request cancellation error
       if (err.code === 'ERR_CANCELED' || err.isCancelled) {
@@ -161,12 +188,15 @@ export const InnovationPage: React.FC = () => {
     setIsRating(true)
 
     try {
+      /* 
+      // API call disabled temporarily as backend rate endpoint is for AI evaluation now
       await rateInnovation(selectedSuggestion.id, {
         rating,
         notes: notes.trim() || undefined
       })
+      */
 
-      // Update local state
+      // Update local state directly for user feedback loop simulation
       setSuggestions(prev =>
         prev.map(s =>
           s.id === selectedSuggestion.id
@@ -175,7 +205,7 @@ export const InnovationPage: React.FC = () => {
         )
       )
 
-      toast.success('评分已保存')
+      toast.success('评分已更新 (本地)')
       handleCloseRatingModal()
     } catch (err: any) {
       console.error('Rating failed:', err)
@@ -263,6 +293,41 @@ export const InnovationPage: React.FC = () => {
                 />
               </div>
 
+              {/* Innovation Type */}
+              <div>
+                <label htmlFor="innovationType" className="block text-sm font-medium text-gray-700 mb-1">
+                  创新类型
+                </label>
+                <select
+                  id="innovationType"
+                  value={innovationType}
+                  onChange={(e) => setInnovationType(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  disabled={isLoading}
+                >
+                  <option value="incremental">渐进式创新 (Incremental)</option>
+                  <option value="disruptive">颠覆式创新 (Disruptive)</option>
+                  <option value="architectural">架构创新 (Architectural)</option>
+                  <option value="radical">激进创新 (Radical)</option>
+                </select>
+              </div>
+
+              {/* Inspiration Sources */}
+              <div>
+                <label htmlFor="inspirationSources" className="block text-sm font-medium text-gray-700 mb-1">
+                  灵感来源（可选）
+                </label>
+                <input
+                  type="text"
+                  id="inspirationSources"
+                  value={inspirationSources}
+                  onChange={(e) => setInspirationSources(e.target.value)}
+                  placeholder="用逗号分隔，例如：自然界, 古代食谱"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  disabled={isLoading}
+                />
+              </div>
+
               {/* Constraints */}
               <div>
                 <label htmlFor="constraints" className="block text-sm font-medium text-gray-700 mb-1">
@@ -280,8 +345,8 @@ export const InnovationPage: React.FC = () => {
                 <p className="mt-1 text-xs text-gray-500">用逗号分隔多个条件</p>
               </div>
 
-              {/* Number of Suggestions */}
-              <div>
+              {/* Number of Suggestions (Hidden) */}
+              <div className="hidden">
                 <label htmlFor="numSuggestions" className="block text-sm font-medium text-gray-700 mb-1">
                   生成数量
                 </label>
@@ -292,10 +357,9 @@ export const InnovationPage: React.FC = () => {
                   className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                   disabled={isLoading}
                 >
+                  <option value={1}>1 个建议</option>
                   <option value={3}>3 个建议</option>
                   <option value={5}>5 个建议</option>
-                  <option value={7}>7 个建议</option>
-                  <option value={10}>10 个建议</option>
                 </select>
               </div>
 

@@ -62,9 +62,47 @@ class LangChainLLMService:
         self.providers: Dict[str, Dict[str, Any]] = {}
         self.models: Dict[str, BaseLanguageModel] = {}
         self.chains: Dict[str, Any] = {}
+        self.default_provider: Optional[str] = None
         
         self._init_providers(config)
         logger.info(f"Initialized LangChain LLM service with {len(self.models)} providers")
+
+    def get_model(self, provider_name: Optional[str] = None) -> Optional[BaseLanguageModel]:
+        """
+        Get model instance for provider
+        
+        Args:
+            provider_name: Optional provider name. If None, returns default or first available.
+            
+        Returns:
+            LangChain model instance or None
+        """
+        name = provider_name or self.default_provider
+        
+        # If no specific provider and no default, try first available
+        if not name and self.models:
+            name = next(iter(self.models))
+            
+        if not name or name not in self.models:
+            return None
+            
+        return self.models[name]
+
+    async def set_default_provider(self, provider_name: str) -> None:
+        """
+        Set default LLM provider
+        
+        Args:
+            provider_name: Name of the provider to set as default
+            
+        Raises:
+            LangChainLLMException: If provider is not configured
+        """
+        if provider_name not in self.models:
+            raise LangChainLLMException(f"Provider not configured: {provider_name}")
+            
+        self.default_provider = provider_name
+        logger.info(f"Default LLM provider set to: {provider_name}")
     
     def _init_providers(self, config: Dict[str, Any]):
         """Initialize all enabled LLM providers using LangChain"""
@@ -699,6 +737,19 @@ def get_langchain_llm_service(config: Optional[Dict[str, Any]] = None) -> Option
     """
     global _langchain_llm_service
     
+    # Check for stale instance (missing new methods)
+    if _langchain_llm_service is not None and config is None:
+        if not hasattr(_langchain_llm_service, 'set_default_provider'):
+            logger.warning("Detected stale LangChainLLMService instance. Re-initializing with existing config.")
+            try:
+                # Attempt to recreate with existing config
+                old_config = _langchain_llm_service.providers
+                _langchain_llm_service = LangChainLLMService(old_config)
+            except Exception as e:
+                logger.error(f"Failed to re-initialize stale LangChainLLMService: {e}")
+                # Fallback: force None so it might be re-initialized later if config is provided
+                _langchain_llm_service = None
+
     if config is not None:
         _langchain_llm_service = LangChainLLMService(config)
     elif _langchain_llm_service is None:
