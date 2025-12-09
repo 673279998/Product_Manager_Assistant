@@ -30,7 +30,7 @@ AI驱动的食品产品开发助手，帮助产品经理更高效地完成市场
 
 ## 快速开始
 
-> 💡 **新用户？** 查看[快速入门指南](QUICKSTART.md)，5分钟快速上手！
+> 💡 **新用户？** 查看[快速入门指南](docs/USER_GUIDE.md#快速入门)，5分钟快速上手！
 
 ### 使用启动脚本（推荐）
 
@@ -147,7 +147,7 @@ npm run dev
 ### 详细配置指南
 
 完整的配置选项和示例请参考：
-- **[配置指南](CONFIGURATION.md)** - 详细的配置说明和最佳实践
+- **[配置指南](docs/USER_GUIDE.md#配置指南)** - 详细的配置说明和最佳实践
 
 ### 支持的服务
 
@@ -161,7 +161,7 @@ npm run dev
 - MCP搜索工具（推荐）: SearXNG、Brave Search、Exa等
 - 传统搜索API: SerpAPI、Tavily
 
-详细配置方法请查看[配置指南](CONFIGURATION.md)
+详细配置方法请查看[配置指南](docs/USER_GUIDE.md#配置指南)
 
 ## 项目结构
 
@@ -216,12 +216,8 @@ food-product-manager-assistant/
 
 ### 完整文档
 
-- **[快速入门](QUICKSTART.md)** - 5分钟快速上手指南
-- **[配置指南](CONFIGURATION.md)** - 详细的配置说明和最佳实践
-- **[MCP配置FAQ](MCP_FAQ.md)** - MCP配置常见问题解答
-- **[Windows使用指南](WINDOWS_GUIDE.md)** - Windows用户专用指南
-- **[API文档](API_DOCUMENTATION.md)** - 完整的REST API参考
-- **[部署指南](DEPLOYMENT.md)** - 详细的部署和运维指南
+- **[用户手册](docs/USER_GUIDE.md)** - 包含快速入门、配置、部署及常见问题
+- **[LangChain重构指南](docs/LANGCHAIN_MIGRATION_GUIDE.md)** - 架构重构说明
 - **[环境配置](.env.example)** - 环境变量配置示例
 
 ### 在线API文档
@@ -236,7 +232,7 @@ food-product-manager-assistant/
 - API密钥使用Fernet对称加密存储
 - 所有数据本地存储，不上传云端
 - 配置文件权限控制
-- 详细安全配置请参考[部署指南](DEPLOYMENT.md#安全配置)
+- 详细安全配置请参考[部署指南](docs/USER_GUIDE.md#部署指南)
 
 ## 常见问题
 
@@ -257,7 +253,7 @@ pip install uv
 - API密钥是否正确
 - Base URL是否正确
 - 网络连接是否正常
-- 详细故障排查请参考[部署指南](DEPLOYMENT.md#故障排查)
+- 详细故障排查请参考[部署指南](docs/USER_GUIDE.md#部署指南)
 
 ### 3. 前端无法连接后端
 
@@ -279,7 +275,7 @@ chmod +x start.sh stop.sh
 # 右键点击 start.bat -> 以管理员身份运行
 ```
 
-更多问题请查看[部署指南](DEPLOYMENT.md#故障排查)
+更多问题请查看[部署指南](docs/USER_GUIDE.md#部署指南)
 
 ## 性能优化
 
@@ -289,7 +285,7 @@ chmod +x start.sh stop.sh
 - 虚拟滚动
 - 代码分割和懒加载
 
-详细优化配置请参考[部署指南](DEPLOYMENT.md#性能优化)
+详细优化配置请参考[部署指南](docs/USER_GUIDE.md#部署指南)
 
 ## 备份和恢复
 
@@ -298,7 +294,7 @@ chmod +x start.sh stop.sh
 - 配置文件: `data/config.json`
 - 导出文件: `data/exports/`
 
-备份策略请参考[部署指南](DEPLOYMENT.md#备份策略)
+备份策略请参考[部署指南](docs/USER_GUIDE.md#部署指南)
 
 ## 许可证
 
