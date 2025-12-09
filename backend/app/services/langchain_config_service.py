@@ -26,13 +26,18 @@ class LangChainConfigService:
     - LangChain callback handlers configuration
     """
     
-    def __init__(self, config_file_path: str = "./data/config.json"):
+    def __init__(self, config_file_path: str = None):
         """
         Initialize LangChain configuration service
         
         Args:
             config_file_path: Path to configuration file
         """
+        if config_file_path is None:
+            # Calculate project root from this file: backend/app/services/langchain_config_service.py
+            PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
+            config_file_path = str(PROJECT_ROOT / "data" / "config.json")
+            
         self.config_file_path = Path(config_file_path)
         self.config_file_path.parent.mkdir(parents=True, exist_ok=True)
         

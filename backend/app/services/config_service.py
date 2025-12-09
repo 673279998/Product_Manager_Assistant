@@ -4,6 +4,7 @@ Configuration management service with encryption support
 import json
 import os
 from typing import Dict, Any, Optional
+from pathlib import Path
 from ..core.encryption import encrypt_value, decrypt_value
 
 
@@ -31,9 +32,11 @@ class ConfigService:
         """
         if config_path is None:
             # Default to data/config.json
-            data_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "..", "data")
-            os.makedirs(data_dir, exist_ok=True)
-            config_path = os.path.join(data_dir, "config.json")
+            # Calculate project root from this file: backend/app/services/config_service.py
+            PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
+            data_dir = PROJECT_ROOT / "data"
+            data_dir.mkdir(exist_ok=True)
+            config_path = str(data_dir / "config.json")
         
         self.config_path = config_path
         self._config: Dict[str, Any] = {}
