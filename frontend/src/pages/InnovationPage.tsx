@@ -120,9 +120,7 @@ export const InnovationPage: React.FC = () => {
         innovation_type: innovationType,
         constraints: constraintsList.length > 0 ? constraintsList : undefined,
         inspiration_sources: inspirationList.length > 0 ? inspirationList : undefined,
-        // llm_provider: selectedProvider, // Backend uses default provider or we need to pass it differently if supported
-        // project_id: selectedProjectId,
-        // num_suggestions: numSuggestions 
+        llm_provider: selectedProvider,
       })
 
       // Adapter for new response format to old suggestions list

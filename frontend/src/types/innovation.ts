@@ -9,6 +9,7 @@ export interface InnovationGenerateRequest {
   constraints?: string[]
   inspiration_sources?: string[]
   innovation_depth?: string
+  llm_provider: string
   user_id?: string
 }
 

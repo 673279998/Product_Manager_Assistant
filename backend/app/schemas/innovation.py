@@ -12,6 +12,7 @@ class InnovationGenerateRequest(BaseModel):
     constraints: List[str] = Field(default=[], description="约束条件")
     inspiration_sources: List[str] = Field(default=[], description="灵感来源")
     innovation_depth: str = Field(default="standard", description="创新深度")
+    llm_provider: str = Field(..., description="LLM提供商")
     user_id: Optional[str] = Field(None, description="用户ID")
 
 class InnovationGenerateResponse(BaseModel):

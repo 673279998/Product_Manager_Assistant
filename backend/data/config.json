@@ -1,7 +1,7 @@
 {
   "llm_providers": {
     "无问星穹": {
-      "api_key": "gAAAAABpN7Nug6nlXeDRcC7ruXa_qFc97YRnmgtMJQgTE3t-dRUesLCfBWUg74vWLSoXyBRv7xd5e2VZQDkg4Ojd27eq3HCT3FMlqEeWyy9g1MCp9ev06WU=",
+      "api_key": "gAAAAABpN7u98Yuh1fw-k05W-t1gNhVrJ4U-rL8-qvKRAIEys8yCLTEr-Y7Zml57by2ysOHQp5-g1_tJc5vfdIg6dLaqZrQDQU13dkUEWsGYPfBXA4QU8og=",
       "base_url": "https://cloud.infini-ai.com/maas/v1/",
       "model": "deepseek-v3.2-exp",
       "api_type": "openai",
@@ -11,7 +11,7 @@
       "timeout": 60
     },
     "魔搭": {
-      "api_key": "gAAAAABpN7NuBH4Bau2HisD0bfxicjECtWlqvTA6YGsqoyrdzx-E6piHPOYWF_ifua1jRbHK8umeqmVPVkF9_u4HIIfFy-9OApL5rSAM_KRTt-UMmqPVOYX9pI6c6Xc4vkNu_RJSkTuQ",
+      "api_key": "gAAAAABpN7u9m71iluMZ7CE02Ie0Az4x7ed05oiKRCm8ypxnwVy9ctfOTdcuv5o0JcmrCvdU1TXKht9Y7Nz3tL4MI6p5_HqPZ1lhRu3QunvQR52EAh9sXYK1GF6pq1NtS2g9yRbskTMf",
       "base_url": "https://api-inference.modelscope.cn/v1/",
       "model": "deepseek-ai/DeepSeek-V3.2-Exp",
       "api_type": "openai",
@@ -23,11 +23,11 @@
   },
   "search_providers": {
     "serpapi": {
-      "api_key": "gAAAAABpN7NuEv_O84vc5KIqvPqQl8-WlG7t3oSSVDYDOx6lT3KWuwTse9vHTyzawJZ8Y9cX4p574vwNBFZh5NcPVs7qGPq8ZqHDJMszi2ehU5KwVyeRrzI=",
+      "api_key": "gAAAAABpN7u9tmgrsU2fhH94i4ZB8iieUjxdkfPkcUM1fmmQ_JHP3MBYVWJYCQySzKd5oQDpXGVKZ7O8expAufCLB0DPUAmoUai1N-vk61vZLQDX6JF5Vro=",
       "enabled": false
     },
     "tavily": {
-      "api_key": "gAAAAABpN7NuDE5OEvRmh8xgxC1__Eq2dpQvjHogvUiBVK_2TTZ7kSrQJNzoXGLGJL86efCjedL_HcMuy3AXVdX22Ah7K5eOeVcM4wOfbr83SfkafQlf0251EB-uzwwEXeatWYG2WDtk",
+      "api_key": "gAAAAABpN7u9So8BCJhgeZ_Xv5_j7FJ7pbTPMVsRIG9ATcOecvzHvlJUhaiiXX-f74UdV2lbJWiglB-1zhA-0jx1KSYH5jfiT-tsxJIWHXRd1mjTLRKewJ0EpbVV9rzWE5fsDy_mXSif",
       "enabled": true
     },
     "duckduckgo": {

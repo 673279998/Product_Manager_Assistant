@@ -44,7 +44,7 @@ dist-ssr/
 data/database.db
 data/config.json
 data/exports/
-
+backend/data
 # Environment
 .env
 .env.local

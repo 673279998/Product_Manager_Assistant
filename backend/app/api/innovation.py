@@ -123,7 +123,7 @@ async def generate_innovation(
         # Generate innovation using LangChain
         result = await asyncio.wait_for(
             innovation_service.generate_innovation(
-                product_category=request.category,
+                product_category=request.product_category,
                 target_market=request.target_market,
                 constraints=request.constraints,
                 llm_provider=request.llm_provider

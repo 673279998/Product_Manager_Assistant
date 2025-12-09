@@ -143,17 +143,17 @@ async def analyze_market_trends(
             user_id=getattr(request, 'user_id', 'anonymous'),
             analysis_type="market_trends",
             request_data=request_data,
-            response_data=result.dict()
+            response_data=result
         )
         
-        # Convert to response format
+        # Convert to response format - result is already a dict from langchain service
         return AnalysisResponse(
-            success=True,
-            analysis_type="market_trends",
-            result=result.dict(),
-            insights=result.insights,
-            confidence_score=result.confidence_score,
-            data_sources=result.data_sources
+            id=result.get("id"),
+            type=result.get("type", "market_trends"),
+            query=result.get("query", request.query),
+            search_results=result.get("search_results", []),
+            analysis=result.get("analysis", {}),
+            created_at=result.get("created_at", "")
         )
         
     except asyncio.TimeoutError:
