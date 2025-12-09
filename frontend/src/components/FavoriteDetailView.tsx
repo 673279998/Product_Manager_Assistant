@@ -23,15 +23,13 @@ export const FavoriteDetailView: React.FC<FavoriteDetailViewProps> = ({ favorite
   }
 
   try {
-    const itemData = JSON.parse(favorite.item_data)
-    
     // Convert favorite to history format for reuse
     const historyFormat: History = {
       id: favorite.id,
       action_type: favorite.item_type,
       query: favorite.title,
       result_id: favorite.item_id,
-      result_data: itemData,
+      result_data: favorite.item_data, // Pass the raw JSON string directly
       created_at: favorite.created_at,
     }
     

@@ -86,12 +86,12 @@ async def _save_innovation_history(
     try:
         history_service = HistoryService(db)
         history_record = HistoryCreate(
-            user_id=user_id,
-            analysis_type="innovation_generation",
-            request_data=json.dumps(request_data, ensure_ascii=False),
-            response_data=json.dumps(response_data, ensure_ascii=False)
+            action_type="innovation",  # Changed from analysis_type to action_type and set to 'innovation'
+            query=json.dumps(request_data, ensure_ascii=False),  # Mapped request_data to query
+            result_id=response_data.get("innovation_id"),
+            result_data=json.dumps(response_data, ensure_ascii=False)
         )
-        history_service.create_history(history_record)
+        history_service.create_history_record(history_record)  # Changed from create_history to create_history_record
     except Exception as e:
         logger.error(f"Failed to save innovation history: {e}")
         # Don't fail the innovation if history saving fails

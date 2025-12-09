@@ -477,7 +477,24 @@ const renderAnalysisResult = (data: any) => {
 }
 
 const renderInnovationResult = (data: any) => {
-  const suggestions = data.suggestions || []
+  // Normalize data structure: handle both legacy (suggestions array) and new flat structure
+  let suggestions: any[] = []
+  
+  if (data.suggestions && Array.isArray(data.suggestions)) {
+    suggestions = data.suggestions
+  } else if (data.title || data.innovation_id || data.description) {
+    // Treat data itself as a single suggestion and normalize fields
+    suggestions = [{
+      ...data,
+      name: data.title || data.name, // Normalize title/name
+      key_features: data.features || data.key_features || [], // Normalize features
+      unique_selling_point: Array.isArray(data.competitive_advantages) 
+        ? data.competitive_advantages.join('; ') 
+        : (data.competitive_advantages || data.unique_selling_point),
+      innovation_level: data.innovation_score ? `${data.innovation_score}/10` : (data.innovation_level || data.innovation_type),
+      rating: data.innovation_score || data.rating
+    }]
+  }
   
   return (
     <div className="space-y-6">

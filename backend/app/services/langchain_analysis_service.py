@@ -857,7 +857,12 @@ class LangChainAnalysisService:
 灵感来源:
 {inspiration_sources}
 
-请严格按照以下JSON格式输出你的创新提案，不要包含任何额外的文本或格式：
+请严格按照以下JSON格式输出你的创新提案。
+重要提示：
+1. 必须只输出纯JSON字符串
+2. 不要使用markdown代码块（不要用```json包裹）
+3. 不要包含任何开场白或结束语
+4. 确保JSON格式合法
 
 {format_instructions}"""
         
@@ -891,7 +896,7 @@ class LangChainAnalysisService:
             text_prompt_template = prompt_template.replace(
                 "\n\n{format_instructions}", 
                 ""
-            )
+            ) + "\n\n请输出JSON格式。"
             
             # Fallback: Use text output parser and parse manually
             text_chain = self._build_analysis_chain(
@@ -909,12 +914,22 @@ class LangChainAnalysisService:
             
             # Try to extract JSON from text response
             try:
+                # Clean up markdown code blocks if present
+                clean_text = text_result.strip()
+                if clean_text.startswith("```json"):
+                    clean_text = clean_text[7:]
+                elif clean_text.startswith("```"):
+                    clean_text = clean_text[3:]
+                if clean_text.endswith("```"):
+                    clean_text = clean_text[:-3]
+                clean_text = clean_text.strip()
+                
                 # Look for JSON pattern in the response
-                json_start = text_result.find('{')
-                json_end = text_result.rfind('}') + 1
+                json_start = clean_text.find('{')
+                json_end = clean_text.rfind('}') + 1
                 
                 if json_start >= 0 and json_end > json_start:
-                    json_str = text_result[json_start:json_end]
+                    json_str = clean_text[json_start:json_end]
                     parsed = json.loads(json_str)
                     
                     # Add required fields
@@ -942,11 +957,17 @@ class LangChainAnalysisService:
                     
                     return parsed
                 else:
-                    # If no JSON found, create structured result from text
+                    # If no JSON found, try regex extraction for "messy" text
+                    import re
+                    
+                    title_match = re.search(r'(?:Title|名称|标题)[:：]\s*(.+)', text_result)
+                    desc_match = re.search(r'(?:Description|描述|说明)[:：]\s*(.+)', text_result)
+                    
+                    # Create structured result from text
                     return {
                         "innovation_id": f"inn_{datetime.now().strftime('%Y%m%d%H%M%S')}",
-                        "title": f"{product_category}创新提案",
-                        "description": text_result[:1000] + "..." if len(text_result) > 1000 else text_result,
+                        "title": title_match.group(1).strip() if title_match else f"{product_category}创新提案",
+                        "description": desc_match.group(1).strip() if desc_match else (text_result[:1000] + "..." if len(text_result) > 1000 else text_result),
                         "features": [],
                         "market_potential": "待分析",
                         "feasibility_score": 5.0,
