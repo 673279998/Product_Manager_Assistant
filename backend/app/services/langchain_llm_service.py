@@ -17,7 +17,6 @@ from langchain_core.runnables import RunnablePassthrough, RunnableParallel
 # LangChain provider imports
 from langchain_openai import ChatOpenAI
 from langchain_anthropic import ChatAnthropic
-from langchain_community.llms import Ollama
 
 # Custom exception
 class LangChainLLMException(Exception):
@@ -28,7 +27,6 @@ class ProviderType(str, Enum):
     """Supported LLM provider types"""
     OPENAI = "openai"
     ANTHROPIC = "anthropic"
-    OLLAMA = "ollama"
     OPENAI_COMPATIBLE = "openai_compatible"
 
 logger = logging.getLogger(__name__)
@@ -52,7 +50,7 @@ class LangChainLLMService:
                         "api_key": "...",
                         "base_url": "https://...",
                         "model": "...",
-                        "api_type": "openai" | "anthropic" | "ollama" | "openai_compatible",
+                        "api_type": "openai" | "anthropic" | "openai_compatible",
                         "enabled": True/False,
                         "temperature": 0.7,
                         "max_tokens": 2000
@@ -130,7 +128,7 @@ class LangChainLLMService:
         api_type = config.get("api_type", "openai")
         api_key = config.get("api_key", "")
         
-        if not api_key and api_type not in ["ollama"]:
+        if not api_key:
             raise ValueError(f"API key is required for provider {name}")
         
         # Check if API key is still encrypted
@@ -159,13 +157,7 @@ class LangChainLLMService:
                 **common_params
             )
         
-        elif api_type == ProviderType.OLLAMA:
-            # Ollama doesn't need API key
-            return Ollama(
-                base_url=config.get("base_url", "http://localhost:11434"),
-                model=config["model"],
-                **common_params
-            )
+
         
         elif api_type == ProviderType.OPENAI_COMPATIBLE:
             # For custom providers that use OpenAI-compatible API
@@ -579,7 +571,7 @@ class LangChainLLMService:
             provider_name: Name for the new provider
             api_key: API key for the provider
             api_base: Base URL for the API
-            api_type: API type ('openai', 'anthropic', 'ollama', 'openai_compatible')
+            api_type: API type ('openai', 'anthropic', 'openai_compatible')
             model: Model name to use
             temperature: Sampling temperature
             max_tokens: Maximum tokens to generate

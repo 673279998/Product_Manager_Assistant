@@ -281,7 +281,7 @@ class LangChainConfigService:
         if not model:
             raise ValueError("Model name cannot be empty")
         
-        if api_type not in ["openai", "anthropic", "ollama", "openai_compatible"]:
+        if api_type not in ["openai", "anthropic", "openai_compatible"]:
             raise ValueError(f"Unsupported API type: {api_type}")
         
         self.config["llm_providers"][provider_name] = {
@@ -482,12 +482,12 @@ class LangChainConfigService:
         api_type = provider_config.get("api_type", "")
         if not api_type:
             errors.append("API type is required")
-        elif api_type not in ["openai", "anthropic", "ollama", "openai_compatible"]:
+        elif api_type not in ["openai", "anthropic", "openai_compatible"]:
             errors.append(f"Unsupported API type: {api_type}")
         
-        # API key validation (except for Ollama)
-        if api_type != "ollama" and not provider_config.get("api_key", ""):
-            errors.append("API key is required (except for Ollama)")
+        # API key validation
+        if not provider_config.get("api_key", ""):
+            errors.append("API key is required")
         
         # URL validation
         base_url = provider_config.get("base_url", "")

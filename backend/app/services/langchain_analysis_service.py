@@ -153,19 +153,26 @@ class LangChainAnalysisService:
         if not model:
             raise LangChainLLMException(f"Provider not available: {provider_name}")
         
-        # Create prompt
-        prompt = ChatPromptTemplate.from_template(prompt_template)
-        
         if output_model:
             # Use Pydantic output parser for structured output
             parser = PydanticOutputParser(pydantic_object=output_model)
             format_instructions = parser.get_format_instructions()
+            
+            # Replace format_instructions placeholder in template
+            final_prompt_template = prompt_template.replace(
+                "{format_instructions}", 
+                format_instructions
+            )
+            
+            # Create prompt with format instructions embedded
+            prompt = ChatPromptTemplate.from_template(final_prompt_template)
             
             # Create chain with structured output
             chain = prompt | model | parser
         else:
             # Use string output parser
             parser = StrOutputParser()
+            prompt = ChatPromptTemplate.from_template(prompt_template)
             chain = prompt | model | parser
         
         return chain
@@ -837,45 +844,147 @@ class LangChainAnalysisService:
         # 1. Select provider
         provider_name = llm_provider or self.llm_service.default_provider
         
-        # 2. Build prompt
-        prompt_template = """
-        You are an expert Product Innovation Consultant.
-        Your task is to generate a {innovation_depth} innovation for the {product_category} category, targeting {target_market}.
+        # 2. Build prompt with strict JSON output requirement
+        prompt_template = """你是一位资深的产品创新顾问。请为以下需求生成一份结构化的创新提案：
+
+产品类别: {product_category}
+目标市场: {target_market}
+创新类型: {innovation_type}
+
+约束条件:
+{constraints}
+
+灵感来源:
+{inspiration_sources}
+
+请严格按照以下JSON格式输出你的创新提案，不要包含任何额外的文本或格式：
+
+{format_instructions}"""
         
-        Innovation Type: {innovation_type}
-        
-        Constraints:
-        {constraints}
-        
-        Inspiration Sources:
-        {inspiration_sources}
-        
-        Please provide a detailed, structured innovation proposal.
-        Focus on feasibility, market potential, and clear differentiation.
-        """
-        
-        # 3. Build chain
+        # 3. Build chain with structured output
         chain = self._build_analysis_chain(
             provider_name=provider_name,
             prompt_template=prompt_template,
             output_model=InnovationAnalysis
         )
         
-        # 4. Execute
-        result = await chain.ainvoke({
-            "product_category": product_category,
-            "target_market": target_market,
-            "innovation_type": innovation_type,
-            "innovation_depth": innovation_depth,
-            "constraints": "\\n".join(f"- {c}" for c in constraints) if constraints else "None",
-            "inspiration_sources": "\\n".join(f"- {s}" for s in inspiration_sources) if inspiration_sources else "None"
-        })
-        
-        # 5. Add ID and other fields
-        result_dict = result.dict()
-        result_dict["innovation_id"] = f"inn_{datetime.now().strftime('%Y%m%d%H%M%S')}"
-        
-        return result_dict
+        try:
+            # 4. Execute (format_instructions is already embedded in the chain)
+            result = await chain.ainvoke({
+                "product_category": product_category,
+                "target_market": target_market,
+                "innovation_type": innovation_type,
+                "constraints": "\\n".join(f"- {c}" for c in constraints) if constraints else "None",
+                "inspiration_sources": "\\n".join(f"- {s}" for s in inspiration_sources) if inspiration_sources else "None"
+            })
+            
+            # 5. Add ID and other fields
+            result_dict = result.dict()
+            result_dict["innovation_id"] = f"inn_{datetime.now().strftime('%Y%m%d%H%M%S')}"
+            
+            return result_dict
+            
+        except Exception as e:
+            logger.warning(f"Structured output failed, trying fallback text parsing: {e}")
+            
+            # Fallback: Create text-only prompt without format instructions
+            text_prompt_template = prompt_template.replace(
+                "\n\n{format_instructions}", 
+                ""
+            )
+            
+            # Fallback: Use text output parser and parse manually
+            text_chain = self._build_analysis_chain(
+                provider_name=provider_name,
+                prompt_template=text_prompt_template
+            )
+            
+            text_result = await text_chain.ainvoke({
+                "product_category": product_category,
+                "target_market": target_market,
+                "innovation_type": innovation_type,
+                "constraints": "\\n".join(f"- {c}" for c in constraints) if constraints else "None",
+                "inspiration_sources": "\\n".join(f"- {s}" for s in inspiration_sources) if inspiration_sources else "None"
+            })
+            
+            # Try to extract JSON from text response
+            try:
+                # Look for JSON pattern in the response
+                json_start = text_result.find('{')
+                json_end = text_result.rfind('}') + 1
+                
+                if json_start >= 0 and json_end > json_start:
+                    json_str = text_result[json_start:json_end]
+                    parsed = json.loads(json_str)
+                    
+                    # Add required fields
+                    parsed["innovation_id"] = f"inn_{datetime.now().strftime('%Y%m%d%H%M%S')}"
+                    
+                    # Ensure all required fields exist with defaults
+                    defaults = {
+                        "title": f"{product_category}创新提案",
+                        "description": text_result[:500] + "..." if len(text_result) > 500 else text_result,
+                        "features": [],
+                        "market_potential": "待分析",
+                        "feasibility_score": 5.0,
+                        "innovation_score": 5.0,
+                        "target_audience": target_market,
+                        "estimated_timeline": "6-12个月",
+                        "required_resources": [],
+                        "competitive_advantages": [],
+                        "next_steps": [],
+                        "supporting_data": {}
+                    }
+                    
+                    for key, value in defaults.items():
+                        if key not in parsed:
+                            parsed[key] = value
+                    
+                    return parsed
+                else:
+                    # If no JSON found, create structured result from text
+                    return {
+                        "innovation_id": f"inn_{datetime.now().strftime('%Y%m%d%H%M%S')}",
+                        "title": f"{product_category}创新提案",
+                        "description": text_result[:1000] + "..." if len(text_result) > 1000 else text_result,
+                        "features": [],
+                        "market_potential": "待分析",
+                        "feasibility_score": 5.0,
+                        "innovation_score": 5.0,
+                        "target_audience": target_market,
+                        "estimated_timeline": "6-12个月",
+                        "required_resources": [],
+                        "competitive_advantages": [],
+                        "next_steps": [],
+                        "supporting_data": {
+                            "raw_response": text_result,
+                            "fallback_used": True
+                        }
+                    }
+                    
+            except json.JSONDecodeError as json_e:
+                logger.error(f"Failed to parse JSON from text response: {json_e}")
+                
+                # Final fallback: return structured result with text content
+                return {
+                    "innovation_id": f"inn_{datetime.now().strftime('%Y%m%d%H%M%S')}",
+                    "title": f"{product_category}创新提案",
+                    "description": text_result[:1000] + "..." if len(text_result) > 1000 else text_result,
+                    "features": [],
+                    "market_potential": "待分析",
+                    "feasibility_score": 5.0,
+                    "innovation_score": 5.0,
+                    "target_audience": target_market,
+                    "estimated_timeline": "6-12个月",
+                    "required_resources": [],
+                    "competitive_advantages": [],
+                    "next_steps": [],
+                    "supporting_data": {
+                        "raw_response": text_result,
+                        "fallback_used": True,
+                        "parsing_error": str(json_e)
+                    }
+                }
 
     async def rate_innovation(
         self,
