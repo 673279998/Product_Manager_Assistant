@@ -126,10 +126,13 @@ async def analyze_market_trends(
         # Perform market trends analysis using LangChain
         result = await asyncio.wait_for(
             analysis_service.analyze_market_trends(
-                product_category=request.product_category,
-                target_market=request.target_market,
-                analysis_depth=request.analysis_depth,
-                focus_areas=request.focus_areas
+                query=request.query,
+                llm_provider=request.llm_provider,
+                project_id=request.project_id,
+                db=db,
+                search_provider=request.search_provider,
+                num_results=request.num_results,
+                mcp_servers=request.mcp_servers
             ),
             timeout=ANALYSIS_TIMEOUT
         )

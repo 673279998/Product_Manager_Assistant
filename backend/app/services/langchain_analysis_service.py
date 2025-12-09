@@ -586,16 +586,17 @@ class LangChainAnalysisService:
         self,
         product_category: str,
         target_market: str,
-        innovation_type: str,
-        constraints: List[str],
-        inspiration_sources: List[str],
-        innovation_depth: str
+        innovation_type: str = "incremental",
+        constraints: Optional[List[str]] = None,
+        inspiration_sources: Optional[List[str]] = None,
+        innovation_depth: str = "standard",
+        llm_provider: Optional[str] = None
     ) -> Dict[str, Any]:
         """
         Generate innovation proposals using LangChain
         """
         # 1. Select provider
-        provider_name = self.llm_service.default_provider
+        provider_name = llm_provider or self.llm_service.default_provider
         
         # 2. Build prompt
         prompt_template = """
