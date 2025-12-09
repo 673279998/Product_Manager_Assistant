@@ -479,7 +479,20 @@ async def get_mcp_servers():
         servers = {}
         
         for tool_name, tool_info in tools.items():
-            server_name = tool_info.get("server", "unknown")
+            # Handle both dict and object (dataclass)
+            if hasattr(tool_info, "server_name"):
+                server_name = tool_info.server_name
+                description = tool_info.description
+                schema = tool_info.input_schema
+            elif isinstance(tool_info, dict):
+                server_name = tool_info.get("server_name") or tool_info.get("server", "unknown")
+                description = tool_info.get("description", "")
+                schema = tool_info.get("input_schema") or tool_info.get("schema", {})
+            else:
+                server_name = "unknown"
+                description = str(tool_info)
+                schema = {}
+
             if server_name not in servers:
                 servers[server_name] = {
                     "server_name": server_name,
@@ -490,8 +503,8 @@ async def get_mcp_servers():
             
             servers[server_name]["tools"].append({
                 "name": tool_name,
-                "description": tool_info.get("description", ""),
-                "schema": tool_info.get("schema", {})
+                "description": description,
+                "schema": schema
             })
             servers[server_name]["tool_count"] += 1
         

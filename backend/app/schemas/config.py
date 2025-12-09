@@ -155,14 +155,19 @@ class MCPServersConfig(BaseModel):
 class MCPServerResponse(BaseModel):
     """Schema for MCP server response"""
     server_name: str
-    command: str
-    args: List[str]
+    command: Optional[str] = None
+    args: Optional[List[str]] = None
     status: str = Field(..., description="Connection status: connected, disconnected, failed, timeout, unknown")
+    tools: Optional[List[Dict[str, Any]]] = None
+    tool_count: Optional[int] = None
+    error: Optional[str] = None
 
 
 class MCPServersListResponse(BaseModel):
     """Schema for listing MCP servers"""
     servers: List[MCPServerResponse]
+    total_count: Optional[int] = None
+    langchain_features: Optional[List[str]] = None
 
 
 class MCPToolInfo(BaseModel):

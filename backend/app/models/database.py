@@ -7,16 +7,12 @@ from sqlalchemy.orm import sessionmaker
 import os
 from pathlib import Path
 import logging
+from ..core.config import DATABASE_URL
 
 logger = logging.getLogger(__name__)
 
 # Database file path
-# Calculate project root from this file: backend/app/models/database.py
-# .parent = models, .parent = app, .parent = backend, .parent = project_root
-PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
-DATABASE_DIR = PROJECT_ROOT / "data"
-DATABASE_DIR.mkdir(exist_ok=True)
-DATABASE_URL = f"sqlite:///{DATABASE_DIR / 'database.db'}"
+# Used from app.core.config
 
 logger.info(f"Database path set to: {DATABASE_URL}")
 

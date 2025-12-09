@@ -32,9 +32,9 @@ class ConfigService:
         """
         if config_path is None:
             # Default to data/config.json
-            # Calculate project root from this file: backend/app/services/config_service.py
-            PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
-            data_dir = PROJECT_ROOT / "data"
+            # Calculate backend root from this file: backend/app/services/config_service.py
+            BACKEND_ROOT = Path(__file__).resolve().parent.parent.parent
+            data_dir = BACKEND_ROOT / "data"
             data_dir.mkdir(exist_ok=True)
             config_path = str(data_dir / "config.json")
         

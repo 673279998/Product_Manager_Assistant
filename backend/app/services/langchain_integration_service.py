@@ -111,10 +111,12 @@ class LangChainIntegrationService:
     async def _init_llm_service(self):
         """Initialize LLM service"""
         try:
-            llm_config = self.config_service.get_provider_config_for_langchain("llm")
+            llm_config = self.config_service.get_provider_config_for_langchain("llm") or {}
+            
+            # Always initialize service, even with empty config
+            self.llm_service = get_langchain_llm_service(llm_config)
             
             if llm_config:
-                self.llm_service = get_langchain_llm_service(llm_config)
                 self.service_status["llm"] = "initialized"
                 logger.info(f"LLM service initialized with {len(llm_config)} providers")
             else:
@@ -130,13 +132,13 @@ class LangChainIntegrationService:
         """Initialize MCP client and service"""
         try:
             # Initialize MCP client
-            mcp_servers = self.config_service.get_mcp_servers()
+            mcp_servers = self.config_service.get_mcp_servers() or {}
+            
+            # Always initialize client and service
+            self.mcp_client = get_mcp_client(mcp_servers)
+            self.mcp_service = get_langchain_mcp_service(self.mcp_client)
+            
             if mcp_servers:
-                self.mcp_client = get_mcp_client(mcp_servers)
-                
-                # Initialize LangChain MCP service
-                self.mcp_service = get_langchain_mcp_service(self.mcp_client)
-                
                 # Initialize MCP tools
                 await self.mcp_service.initialize_tools()
                 
@@ -148,6 +150,8 @@ class LangChainIntegrationService:
                 
         except Exception as e:
             self.service_status["mcp"] = f"error: {str(e)}"
+            logger.error(f"Failed to initialize MCP service: {e}")
+            # Don't raise here, allow app to start without MCP
             logger.error(f"Failed to initialize MCP services: {e}")
             # Don't raise - MCP is optional
     
