@@ -215,9 +215,20 @@ class LangChainAnalysisService:
         if output_model:
             parser = PydanticOutputParser(pydantic_object=output_model)
             prompt = ChatPromptTemplate.from_template(prompt_template + "\n\n{format_instructions}")
+            
+            # Use partial to inject system_prompt and format_instructions
+            prompt = prompt.partial(
+                system_prompt=system_prompt,
+                format_instructions=parser.get_format_instructions()
+            )
+            
             chain = prompt | model | parser
         else:
             prompt = ChatPromptTemplate.from_template(prompt_template)
+            
+            # Use partial to inject system_prompt
+            prompt = prompt.partial(system_prompt=system_prompt)
+            
             chain = prompt | model | StrOutputParser()
         
         return chain
