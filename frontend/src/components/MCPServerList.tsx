@@ -93,12 +93,12 @@ export const MCPServerList: React.FC<MCPServerListProps> = ({
 
                 <div className="space-y-1 text-sm text-gray-600">
                   <div>
-                    <span className="font-medium">命令:</span> {server.command}
+                    <span className="font-medium">命令:</span> {server.command || '无'}
                   </div>
                   <div>
                     <span className="font-medium">参数:</span>{' '}
                     <code className="bg-gray-100 px-2 py-0.5 rounded text-xs">
-                      {server.args.join(' ')}
+                      {(server.args || []).join(' ')}
                     </code>
                   </div>
                 </div>

@@ -474,9 +474,28 @@ async def get_mcp_servers():
                 total_count=0
             )
         
-        # Get MCP tools and convert to server list
-        tools = await mcp_service.list_tools()
+        # Get config service to access configured servers
+        config_service = get_langchain_config_service()
+        mcp_config = config_service.config.get("mcp_servers", {})
+        
         servers = {}
+        
+        # 1. First populate with configured servers (marked as disconnected initially)
+        for name, config in mcp_config.items():
+            if not config.get("enabled", True):
+                continue
+                
+            servers[name] = {
+                "server_name": name,
+                "command": config.get("command"),
+                "args": config.get("args", []),
+                "tools": [],
+                "status": "disconnected",
+                "tool_count": 0
+            }
+        
+        # 2. Get active tools and update status/tools
+        tools = await mcp_service.list_tools()
         
         for tool_name, tool_info in tools.items():
             # Handle both dict and object (dataclass)
@@ -493,13 +512,29 @@ async def get_mcp_servers():
                 description = str(tool_info)
                 schema = {}
 
+            # If this server wasn't in config, add it now
             if server_name not in servers:
+                # Try to find if it matches a config by values.name
+                matched_config = None
+                for conf_name, conf in mcp_config.items():
+                    if conf.get("values", {}).get("name") == server_name:
+                        matched_config = conf
+                        break
+                
+                command = matched_config.get("command") if matched_config else None
+                args = matched_config.get("args") if matched_config else []
+                
                 servers[server_name] = {
                     "server_name": server_name,
+                    "command": command,
+                    "args": args,
                     "tools": [],
                     "status": "connected",
                     "tool_count": 0
                 }
+            else:
+                # It was in config, so mark it as connected
+                servers[server_name]["status"] = "connected"
             
             servers[server_name]["tools"].append({
                 "name": tool_name,
