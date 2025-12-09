@@ -44,7 +44,7 @@ export const deleteLLMProvider = async (providerName: string): Promise<SuccessRe
 }
 
 export const setDefaultLLMProvider = async (providerName: string): Promise<SuccessResponse> => {
-  const response = await apiClient.post<SuccessResponse>('/api/config/llm/default', {
+  const response = await apiClient.post<SuccessResponse>('/api/config/llm/set-default', {
     provider_name: providerName
   })
   return response.data

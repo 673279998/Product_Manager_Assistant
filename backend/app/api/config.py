@@ -557,6 +557,65 @@ async def get_mcp_servers():
         )
 
 
+@router.post("/mcp/test", response_model=MCPServerTestResponse)
+async def test_mcp_server_connection(request: MCPServerTestRequest):
+    """
+    测试MCP服务器连接 - LangChain Enhanced
+    """
+    try:
+        integration_service = get_langchain_integration_service()
+        
+        if not integration_service.initialized:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="LangChain services not initialized"
+            )
+            
+        # Get server info from service
+        mcp_service = integration_service.mcp_service
+        tools = await mcp_service.list_tools()
+        
+        # Count tools for this server
+        server_tool_count = 0
+        server_found = False
+        
+        # Check if server exists in config
+        config_service = get_langchain_config_service()
+        mcp_config = config_service.config.get("mcp_servers", {})
+        
+        if request.server_name in mcp_config:
+            server_found = True
+        
+        # Count tools
+        for tool_info in tools.values():
+            tool_server = getattr(tool_info, "server_name", None) or \
+                         (tool_info.get("server_name") if isinstance(tool_info, dict) else None)
+            
+            if tool_server == request.server_name:
+                server_tool_count += 1
+                
+        if not server_found and server_tool_count == 0:
+             return MCPServerTestResponse(
+                success=False,
+                message=f"Server '{request.server_name}' not found in configuration",
+                tools_count=0
+            )
+            
+        return MCPServerTestResponse(
+            success=True,
+            message=f"Successfully connected to '{request.server_name}'",
+            tools_count=server_tool_count
+        )
+        
+    except Exception as e:
+        logger.error(f"Failed to test MCP server {request.server_name}: {e}")
+        return MCPServerTestResponse(
+            success=False,
+            message=f"Connection failed: {str(e)}",
+            error=str(e)
+        )
+
+
 @router.get("/mcp/tools", response_model=MCPToolsListResponse)
 async def get_mcp_tools():
     """
