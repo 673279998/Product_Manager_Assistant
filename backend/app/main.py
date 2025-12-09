@@ -7,6 +7,9 @@ from .services.langchain_integration_service import initialize_langchain_service
 from .api.config import router as config_router  # Now LangChain enhanced
 from .api.langchain_config import router as langchain_config_router
 from .api.langchain_analysis import router as langchain_analysis_router
+from .api.analysis import router as analysis_router
+from .api.documents import router as documents_router
+from .api.innovation import router as innovation_router
 
 # Legacy service routers (updated to use LangChain)
 from .api.projects import router as projects_router
@@ -46,6 +49,9 @@ app.add_middleware(
 app.include_router(config_router)  # Now fully LangChain enhanced
 app.include_router(langchain_config_router)
 app.include_router(langchain_analysis_router)
+app.include_router(analysis_router)
+app.include_router(documents_router)
+app.include_router(innovation_router)
 
 # Include legacy service routers (for non-core functionality)
 app.include_router(projects_router)
