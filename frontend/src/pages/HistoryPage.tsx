@@ -235,6 +235,42 @@ export const HistoryPage: React.FC = () => {
     return labels[actionType] || actionType
   }
 
+  const formatQuery = (query: string, actionType: string) => {
+    if (!query) return '';
+    
+    // Try to parse as JSON
+    try {
+      if (query.trim().startsWith('{') || query.trim().startsWith('[')) {
+        const data = JSON.parse(query);
+        
+        // If parsing succeeds and it's an object
+        if (typeof data === 'object' && data !== null) {
+          if (actionType === 'innovation') {
+            const parts = [];
+            if (data.product_category) parts.push(data.product_category);
+            if (data.target_market) parts.push(data.target_market);
+            if (data.innovation_type) {
+              const typeMap: Record<string, string> = {
+                'incremental': '渐进式',
+                'disruptive': '颠覆式',
+                'architectural': '架构创新',
+                'radical': '激进创新'
+              };
+              parts.push(typeMap[data.innovation_type] || data.innovation_type);
+            }
+            if (parts.length > 0) return parts.join(' - ');
+          }
+          // Fallback for other JSON queries: try to show values
+          return Object.values(data).filter(v => typeof v === 'string' || typeof v === 'number').slice(0, 3).join(' - ');
+        }
+      }
+    } catch (e) {
+      // Not JSON or parsing failed, ignore
+    }
+    
+    return query;
+  }
+
   const getItemTypeLabel = (itemType: string) => {
     const labels: Record<string, string> = {
       analysis: '分析报告',
@@ -318,7 +354,7 @@ export const HistoryPage: React.FC = () => {
                     </div>
                     {record.query && (
                       <p className="text-gray-900 font-medium mb-1">
-                        {record.query}
+                        {formatQuery(record.query, record.action_type)}
                       </p>
                     )}
                     {record.result_id && (
@@ -332,7 +368,7 @@ export const HistoryPage: React.FC = () => {
                       <AddToFavoriteButton
                         itemType={record.action_type}
                         itemId={record.result_id || record.id}
-                        title={record.query || `${getActionTypeLabel(record.action_type)} - ${formatDate(record.created_at)}`}
+                        title={formatQuery(record.query || '', record.action_type) || `${getActionTypeLabel(record.action_type)} - ${formatDate(record.created_at)}`}
                         itemData={JSON.parse(record.result_data)}
                         className="text-xs"
                       />
