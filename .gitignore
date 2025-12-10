@@ -42,9 +42,7 @@ dist-ssr/
 # Data
 data/
 backend/data/
-backend/data/config.json
-backend/data/database.db
-backend/data/.config_key
+
 # Environment
 .env
 .env.local
