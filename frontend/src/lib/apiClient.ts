@@ -21,7 +21,7 @@ const generateRequestKey = (config: InternalAxiosRequestConfig): string => {
 const createApiClient = (): AxiosInstance => {
   const client = axios.create({
     baseURL: API_BASE_URL,
-    timeout: 35000, // 35 seconds (slightly more than backend 30s timeout)
+    timeout: 300000, // 300 seconds (5 minutes) for long-running AI operations
     headers: {
       'Content-Type': 'application/json'
     }

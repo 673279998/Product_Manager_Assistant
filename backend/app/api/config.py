@@ -499,8 +499,25 @@ async def test_search_provider(
         # Create a temporary search service with the provided config
         from ..services.langchain_search_service import LangChainSearchService
         
-        serpapi_key = provider_config.api_key if provider_config.provider_name == "serpapi" else None
-        tavily_key = provider_config.api_key if provider_config.provider_name == "tavily" else None
+        # Handle masked API keys
+        api_key = provider_config.api_key
+        # Check for various masking characters or empty key
+        if not api_key or "•" in api_key or "***" in api_key or api_key == "******":
+             # Try to get from saved config
+             try:
+                 config_service = get_config_service()
+                 saved_config = config_service.get_config()
+                 saved_providers = saved_config.get("search_providers", {})
+                 if provider_config.provider_name in saved_providers:
+                     saved_key = saved_providers[provider_config.provider_name].get("api_key", "")
+                     if saved_key:
+                         api_key = saved_key
+                         logger.info(f"Using saved API key for {provider_config.provider_name} test")
+             except Exception as e:
+                 logger.warning(f"Failed to retrieve saved key for testing: {e}")
+
+        serpapi_key = api_key if provider_config.provider_name == "serpapi" else None
+        tavily_key = api_key if provider_config.provider_name == "tavily" else None
         
         # We don't need MCP for this test
         temp_service = LangChainSearchService(
