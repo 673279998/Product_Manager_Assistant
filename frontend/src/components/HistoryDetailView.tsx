@@ -9,6 +9,70 @@ interface HistoryDetailViewProps {
   history: History
 }
 
+// Normalize analysis data for consistent display
+const normalizeAnalysisData = (analysis: any, type?: string) => {
+  if (!analysis || typeof analysis !== 'object') {
+    return {}
+  }
+
+  const normalized: any = { ...analysis }
+
+  // Handle different analysis types
+  switch (type) {
+    case 'market_trends':
+      // Map market trends fields
+      if (analysis.key_trends && !analysis.key_findings) {
+        normalized.key_findings = analysis.key_trends
+      }
+      if (analysis.opportunities && !normalized.opportunities) {
+        normalized.opportunities = analysis.opportunities
+      }
+      if (analysis.risks && !normalized.risks) {
+        normalized.risks = analysis.risks
+      }
+      break
+
+    case 'competitor':
+      // Map competitor analysis fields
+      if (analysis.strategy_recommendations && !analysis.recommendations) {
+        normalized.recommendations = analysis.strategy_recommendations.map(
+          (rec: any) => rec.description || rec.recommendation || JSON.stringify(rec)
+        )
+      }
+      break
+
+    case 'consumer_insights':
+      // Map consumer insights fields
+      if (analysis.product_recommendations && !analysis.recommendations) {
+        normalized.recommendations = analysis.product_recommendations.map(
+          (rec: any) => rec.description || rec.recommendation || JSON.stringify(rec)
+        )
+      }
+      break
+
+    case 'ingredient':
+      // Map ingredient analysis fields
+      if (analysis.formulation_recommendations && !analysis.recommendations) {
+        const recs = []
+        if (analysis.formulation_recommendations.dosage_range) {
+          recs.push(`推荐用量: ${analysis.formulation_recommendations.dosage_range}`)
+        }
+        if (analysis.formulation_recommendations.compatibility) {
+          recs.push(`配伍建议: ${analysis.formulation_recommendations.compatibility}`)
+        }
+        if (analysis.formulation_recommendations.precautions) {
+          recs.push(`注意事项: ${analysis.formulation_recommendations.precautions}`)
+        }
+        if (recs.length > 0) {
+          normalized.recommendations = recs
+        }
+      }
+      break
+  }
+
+  return normalized
+}
+
 // Field name translations
 const FIELD_TRANSLATIONS: Record<string, string> = {
   // Common fields
@@ -336,6 +400,9 @@ const renderFormattedView = (actionType: string, data: any) => {
 const renderAnalysisResult = (data: any) => {
   const analysis = data.analysis || {}
   
+  // Normalize analysis data for different analysis types
+  const normalizedAnalysis = normalizeAnalysisData(analysis, data.type)
+  
   return (
     <div className="space-y-6">
       {/* Analysis Type */}
@@ -351,46 +418,135 @@ const renderAnalysisResult = (data: any) => {
       )}
 
       {/* Summary */}
-      {analysis.summary && (
+      {normalizedAnalysis.summary && (
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
             📋 摘要
           </h4>
-          <p className="text-gray-800 whitespace-pre-wrap leading-relaxed">{analysis.summary}</p>
+          <p className="text-gray-800 whitespace-pre-wrap leading-relaxed">{normalizedAnalysis.summary}</p>
         </div>
       )}
       
-      {/* Key Findings */}
-      {analysis.key_findings && analysis.key_findings.length > 0 && (
+      {/* Key Findings / Trends */}
+      {normalizedAnalysis.key_findings && normalizedAnalysis.key_findings.length > 0 && (
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-            🔍 关键发现 ({analysis.key_findings.length})
+            🔍 关键发现 ({normalizedAnalysis.key_findings.length})
           </h4>
-          <ul className="space-y-2">
-            {analysis.key_findings.map((finding: string, index: number) => (
-              <li key={index} className="flex gap-2">
-                <span className="text-blue-600 font-bold min-w-[20px]">{index + 1}.</span>
-                <span className="text-gray-800">{finding}</span>
-              </li>
+          <div className="space-y-3">
+            {normalizedAnalysis.key_findings.map((finding: any, index: number) => (
+              <div key={index} className="flex items-start gap-3">
+                <span className="text-blue-500 mt-1">•</span>
+                <div>
+                  {typeof finding === 'string' ? (
+                    <p className="text-gray-800 leading-relaxed">{finding}</p>
+                  ) : (
+                    <>
+                      {finding.name && <p className="font-medium text-gray-900">{finding.name}</p>}
+                      {finding.description && <p className="text-gray-800 leading-relaxed">{finding.description}</p>}
+                      {finding.impact && (
+                        <span className="inline-block mt-1 px-2 py-0.5 text-xs font-medium bg-blue-100 text-blue-800 rounded">
+                          影响: {finding.impact}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
             ))}
-          </ul>
+          </div>
         </div>
       )}
-      
+
+      {/* Opportunities */}
+      {normalizedAnalysis.opportunities && normalizedAnalysis.opportunities.length > 0 && (
+        <div className="bg-white border border-gray-200 rounded-lg p-4">
+          <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+            🎯 市场机会 ({normalizedAnalysis.opportunities.length})
+          </h4>
+          <div className="space-y-3">
+            {normalizedAnalysis.opportunities.map((opportunity: any, index: number) => (
+              <div key={index} className="flex items-start gap-3">
+                <span className="text-green-500 mt-1">•</span>
+                <div>
+                  {typeof opportunity === 'string' ? (
+                    <p className="text-gray-800 leading-relaxed">{opportunity}</p>
+                  ) : (
+                    <>
+                      {opportunity.description && <p className="text-gray-800 leading-relaxed">{opportunity.description}</p>}
+                      <div className="text-sm text-gray-600 space-y-1 mt-1">
+                        {opportunity.target_audience && (
+                          <p><span className="font-medium">目标人群:</span> {opportunity.target_audience}</p>
+                        )}
+                        {opportunity.recommendation && (
+                          <p><span className="font-medium">建议:</span> {opportunity.recommendation}</p>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Risks */}
+      {normalizedAnalysis.risks && normalizedAnalysis.risks.length > 0 && (
+        <div className="bg-white border border-gray-200 rounded-lg p-4">
+          <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+            ⚠️ 潜在风险 ({normalizedAnalysis.risks.length})
+          </h4>
+          <div className="space-y-3">
+            {normalizedAnalysis.risks.map((risk: any, index: number) => (
+              <div key={index} className="flex items-start gap-3">
+                <span className="text-red-500 mt-1">•</span>
+                <div>
+                  {typeof risk === 'string' ? (
+                    <p className="text-gray-800 leading-relaxed">{risk}</p>
+                  ) : (
+                    <>
+                      {risk.description && <p className="text-gray-800 leading-relaxed">{risk.description}</p>}
+                      <div className="text-sm text-gray-600 space-y-1 mt-1">
+                        {risk.severity && (
+                          <p>
+                            <span className="font-medium">严重程度:</span>{' '}
+                            <span className={`px-2 py-0.5 rounded text-xs font-medium ${
+                              risk.severity === '高' ? 'bg-red-100 text-red-800' :
+                              risk.severity === '中' ? 'bg-yellow-100 text-yellow-800' :
+                              'bg-gray-100 text-gray-800'
+                            }`}>
+                              {risk.severity}
+                            </span>
+                          </p>
+                        )}
+                        {risk.mitigation && (
+                          <p><span className="font-medium">缓解措施:</span> {risk.mitigation}</p>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Recommendations */}
-      {analysis.recommendations && analysis.recommendations.length > 0 && (
+      {normalizedAnalysis.recommendations && normalizedAnalysis.recommendations.length > 0 && (
         <div className="bg-white border border-gray-200 rounded-lg p-4">
           <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
-            💡 建议 ({analysis.recommendations.length})
+            💡 建议 ({normalizedAnalysis.recommendations.length})
           </h4>
-          <ul className="space-y-2">
-            {analysis.recommendations.map((rec: string, index: number) => (
-              <li key={index} className="flex gap-2">
-                <span className="text-green-600 font-bold min-w-[20px]">{index + 1}.</span>
-                <span className="text-gray-800">{rec}</span>
-              </li>
+          <div className="space-y-3">
+            {normalizedAnalysis.recommendations.map((rec: string, index: number) => (
+              <div key={index} className="flex items-start gap-3">
+                <span className="text-green-500 mt-1">•</span>
+                <p className="text-gray-800 leading-relaxed">{rec}</p>
+              </div>
             ))}
-          </ul>
+          </div>
         </div>
       )}
 

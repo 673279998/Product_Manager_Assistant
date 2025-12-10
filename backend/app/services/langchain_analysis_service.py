@@ -42,57 +42,57 @@ logger = logging.getLogger(__name__)
 # Pydantic models for structured outputs
 class MarketTrendsAnalysis(BaseModel):
     """Structured market trends analysis"""
-    summary: str = Field(description="Market overview summary")
-    key_trends: List[Dict[str, str]] = Field(description="List of key trends with name, description, and impact")
-    opportunities: List[Dict[str, str]] = Field(description="List of market opportunities with details")
-    risks: List[Dict[str, str]] = Field(description="List of potential risks with details")
+    summary: str = Field(description="市场概况总结 (Market overview summary)")
+    key_trends: List[Dict[str, str]] = Field(description="关键趋势列表，包含名称、描述和影响 (List of key trends with name, description, and impact)")
+    opportunities: List[Dict[str, str]] = Field(description="市场机会列表，包含详细信息 (List of market opportunities with details)")
+    risks: List[Dict[str, str]] = Field(description="潜在风险列表，包含详细信息 (List of potential risks with details)")
 
 class CompetitorAnalysis(BaseModel):
     """Structured competitor analysis"""
-    overview: Dict[str, Any] = Field(description="Competitor overview with brand info and positioning")
-    strengths: List[Dict[str, str]] = Field(description="List of competitive strengths")
-    weaknesses: List[Dict[str, str]] = Field(description="List of competitive weaknesses")
-    comparison: Dict[str, str] = Field(description="Comparison across product features, pricing, etc.")
-    strategy_recommendations: List[Dict[str, str]] = Field(description="Strategic recommendations")
+    overview: Dict[str, Any] = Field(description="竞争对手概况，包含品牌信息和市场定位 (Competitor overview with brand info and positioning)")
+    strengths: List[Dict[str, str]] = Field(description="竞争优势列表 (List of competitive strengths)")
+    weaknesses: List[Dict[str, str]] = Field(description="竞争劣势列表 (List of competitive weaknesses)")
+    comparison: Dict[str, str] = Field(description="产品特性、定价等方面的比较 (Comparison across product features, pricing, etc.)")
+    strategy_recommendations: List[Dict[str, str]] = Field(description="战略建议 (Strategic recommendations)")
 
 class ConsumerInsights(BaseModel):
     """Structured consumer insights analysis"""
-    demographics: Dict[str, str] = Field(description="Demographic characteristics")
-    psychographics: Dict[str, Any] = Field(description="Psychographic characteristics and lifestyle")
-    pain_points: List[Dict[str, str]] = Field(description="Consumer pain points and needs")
-    preferences: Dict[str, str] = Field(description="Product and brand preferences")
-    product_recommendations: List[Dict[str, str]] = Field(description="Product development recommendations")
+    demographics: Dict[str, str] = Field(description="人口统计特征 (Demographic characteristics)")
+    psychographics: Dict[str, Any] = Field(description="心理特征和生活方式 (Psychographic characteristics and lifestyle)")
+    pain_points: List[Dict[str, str]] = Field(description="消费者痛点和需求 (Consumer pain points and needs)")
+    preferences: Dict[str, str] = Field(description="产品和品牌偏好 (Product and brand preferences)")
+    product_recommendations: List[Dict[str, str]] = Field(description="产品开发建议 (Product development recommendations)")
 
 class IngredientAnalysis(BaseModel):
     """Structured ingredient analysis"""
-    basic_info: Dict[str, str] = Field(description="Basic ingredient information")
-    properties: Dict[str, Any] = Field(description="Nutritional and functional properties")
-    applications: List[Dict[str, str]] = Field(description="Application scenarios and use cases")
-    formulation_recommendations: Dict[str, str] = Field(description="Formulation and usage recommendations")
-    allergen_info: Dict[str, Any] = Field(description="Allergen information and labeling requirements")
-    regulatory_info: Dict[str, str] = Field(description="Regulatory information and compliance")
+    basic_info: Dict[str, str] = Field(description="成分基本信息 (Basic ingredient information)")
+    properties: Dict[str, Any] = Field(description="营养和功能特性 (Nutritional and functional properties)")
+    applications: List[Dict[str, str]] = Field(description="应用场景和用例 (Application scenarios and use cases)")
+    formulation_recommendations: Dict[str, str] = Field(description="配方和使用建议 (Formulation and usage recommendations)")
+    allergen_info: Dict[str, Any] = Field(description="过敏原信息和标签要求 (Allergen information and labeling requirements)")
+    regulatory_info: Dict[str, str] = Field(description="法规信息和合规性 (Regulatory information and compliance)")
 
 class InnovationAnalysis(BaseModel):
     """Structured innovation analysis output from LLM"""
-    title: str = Field(description="Title of the innovation")
-    description: str = Field(description="Detailed description of the innovation")
-    features: List[str] = Field(description="Key features of the innovation")
-    market_potential: str = Field(description="Analysis of market potential")
-    feasibility_score: float = Field(description="Feasibility score (0-10)")
-    innovation_score: float = Field(description="Innovation score (0-10)")
-    target_audience: str = Field(description="Target audience description")
-    estimated_timeline: str = Field(description="Estimated development timeline")
-    required_resources: List[str] = Field(description="List of required resources")
-    competitive_advantages: List[str] = Field(description="Competitive advantages")
-    next_steps: List[str] = Field(description="Recommended next steps")
-    supporting_data: Dict[str, Any] = Field(description="Supporting data and rationale")
+    title: str = Field(description="创新标题 (Title of the innovation)")
+    description: str = Field(description="创新详细描述 (Detailed description of the innovation)")
+    features: List[str] = Field(description="关键特性 (Key features of the innovation)")
+    market_potential: str = Field(description="市场潜力分析 (Analysis of market potential)")
+    feasibility_score: float = Field(description="可行性评分 (0-10) (Feasibility score (0-10))")
+    innovation_score: float = Field(description="创新评分 (0-10) (Innovation score (0-10))")
+    target_audience: str = Field(description="目标受众描述 (Target audience description)")
+    estimated_timeline: str = Field(description="预计开发时间线 (Estimated development timeline)")
+    required_resources: List[str] = Field(description="所需资源列表 (List of required resources)")
+    competitive_advantages: List[str] = Field(description="竞争优势 (Competitive advantages)")
+    next_steps: List[str] = Field(description="建议的后续步骤 (Recommended next steps)")
+    supporting_data: Dict[str, Any] = Field(description="支持数据和理由 (Supporting data and rationale)")
 
 class InnovationRating(BaseModel):
     """Structured innovation rating output from LLM"""
-    rating_score: float = Field(description="Overall rating score (0-10)")
-    detailed_ratings: Dict[str, float] = Field(description="Detailed ratings for each criterion")
-    analysis: str = Field(description="Detailed analysis and feedback")
-    suggestions: List[str] = Field(description="Suggestions for improvement")
+    rating_score: float = Field(description="总体评分 (0-10) (Overall rating score (0-10))")
+    detailed_ratings: Dict[str, float] = Field(description="各标准详细评分 (Detailed ratings for each criterion)")
+    analysis: str = Field(description="详细分析和反馈 (Detailed analysis and feedback)")
+    suggestions: List[str] = Field(description="改进建议 (Suggestions for improvement)")
 
 class LangChainAnalysisService:
     """
@@ -202,14 +202,14 @@ class LangChainAnalysisService:
         prompt_template = """
         {system_prompt}
 
-        Based on the following search results, provide a comprehensive analysis:
+        基于以下搜索结果，提供全面的分析：
 
-        Search Results:
+        搜索结果：
         {context}
 
-        Analysis Request: {input}
+        分析请求：{input}
 
-        Please provide a detailed analysis based on the search results.
+        请基于搜索结果提供详细的分析。
         """
         
         if output_model:
@@ -491,17 +491,17 @@ class LangChainAnalysisService:
         
         # Prepare agent prompt
         agent_prompt = f"""
-        Please conduct a comprehensive competitor analysis for {competitor_name}. 
+        请为{competitor_name}进行全面的竞争分析。
         
-        Your analysis should include:
-        1. Company overview and market positioning
-        2. Product portfolio analysis
-        3. Pricing strategy evaluation
-        4. Strengths and weaknesses assessment
-        5. Market share and competitive landscape
-        6. Strategic recommendations
+        你的分析应包括：
+        1. 公司概况和市场定位
+        2. 产品组合分析
+        3. 定价策略评估
+        4. 优势和劣势评估
+        5. 市场份额和竞争格局
+        6. 战略建议
         
-        Use the available search tools to gather relevant information and provide a detailed, structured analysis.
+        使用可用的搜索工具收集相关信息，并提供详细、结构化的分析。
         """
         
         # Execute agent
@@ -557,15 +557,15 @@ class LangChainAnalysisService:
         # Create prompt for analysis agent
         prompt = ChatPromptTemplate.from_messages([
             ("system", """
-            You are an expert business analyst specializing in competitive intelligence and market research.
-            You have access to various search tools to gather information.
+            你是一位专注于竞争情报和市场研究的商业分析专家。
+            你可以使用各种搜索工具来收集信息。
             
-            For analysis tasks:
-            1. Use search tools to gather comprehensive information
-            2. Synthesize information from multiple sources
-            3. Provide structured, actionable insights
-            4. Cite sources and evidence when possible
-            5. Consider multiple perspectives and limitations
+            对于分析任务：
+            1. 使用搜索工具收集全面的信息
+            2. 综合来自多个来源的信息
+            3. 提供结构化、可操作的洞察
+            4. 尽可能引用来源和证据
+            5. 考虑多种视角和局限性
             """),
             ("human", "{input}"),
             MessagesPlaceholder(variable_name="agent_scratchpad"),
@@ -584,21 +584,20 @@ class LangChainAnalysisService:
     def _get_market_trends_system_prompt(self) -> str:
         """Get system prompt for market trends analysis"""
         return """
-        You are a senior market analyst specializing in the food industry. 
-        Based on the provided search results, conduct a comprehensive market trends analysis.
+        你是一位资深的食品行业市场分析师。
+        基于提供的搜索结果，进行全面的市场趋势分析。
         
-        Your analysis should be data-driven, objective, and actionable. 
-        Focus on identifying current trends, opportunities, and potential risks.
+        你的分析应该基于数据、客观且具有可操作性。
+        重点关注识别当前趋势、机会和潜在风险。
         """
     
     def _get_competitor_analysis_system_prompt(self) -> str:
         """Get system prompt for competitor analysis"""
         return """
-        You are a competitive intelligence expert specializing in the food industry.
-        Based on the provided search results, conduct a thorough competitor analysis.
+        你是一位食品行业竞争情报专家。
+        基于提供的搜索结果，进行全面的竞争分析。
         
-        Provide objective insights about the competitor's strengths, weaknesses, 
-        market positioning, and strategic recommendations.
+        提供关于竞争对手优势、劣势、市场定位和战略建议的客观洞察。
         """
     
     def _parse_string_analysis(self, analysis_text: str) -> Dict[str, Any]:
@@ -611,6 +610,9 @@ class LangChainAnalysisService:
             if json_start >= 0 and json_end > json_start:
                 json_str = analysis_text[json_start:json_end]
                 parsed = json.loads(json_str)
+                
+                # Normalize keys to English for consistency
+                parsed = self._normalize_json_keys(parsed)
                 return parsed
             else:
                 # Return as text if no JSON found
@@ -624,6 +626,99 @@ class LangChainAnalysisService:
                 "structure": "parse_error",
                 "raw_text": analysis_text
             }
+    
+    def _normalize_json_keys(self, data: Any) -> Any:
+        """Normalize JSON keys from Chinese to English for consistency"""
+        if isinstance(data, dict):
+            normalized = {}
+            for key, value in data.items():
+                # Normalize nested values
+                normalized_value = self._normalize_json_keys(value)
+                
+                # Map Chinese keys to English keys
+                english_key = self._map_chinese_key_to_english(key)
+                normalized[english_key] = normalized_value
+            return normalized
+        elif isinstance(data, list):
+            return [self._normalize_json_keys(item) for item in data]
+        else:
+            return data
+    
+    def _map_chinese_key_to_english(self, key: str) -> str:
+        """Map Chinese keys to English keys for consistency"""
+        key_mapping = {
+            # Market trends analysis
+            "市场概况": "summary",
+            "概况": "summary",
+            "总结": "summary",
+            "关键趋势": "key_trends",
+            "趋势": "key_trends",
+            "市场机会": "opportunities",
+            "机会": "opportunities",
+            "潜在风险": "risks",
+            "风险": "risks",
+            
+            # Trend item fields
+            "名称": "name",
+            "描述": "description",
+            "影响": "impact",
+            
+            # Opportunity item fields
+            "目标人群": "target_audience",
+            "建议": "recommendation",
+            
+            # Risk item fields
+            "严重程度": "severity",
+            "缓解措施": "mitigation",
+            
+            # Competitor analysis
+            "竞争对手概况": "overview",
+            "概况": "overview",
+            "优势": "strengths",
+            "劣势": "weaknesses",
+            "比较": "comparison",
+            "战略建议": "strategy_recommendations",
+            "建议": "strategy_recommendations",
+            
+            # Consumer insights
+            "人口统计特征": "demographics",
+            "心理特征": "psychographics",
+            "痛点": "pain_points",
+            "偏好": "preferences",
+            "产品建议": "product_recommendations",
+            
+            # Ingredient analysis
+            "基本信息": "basic_info",
+            "特性": "properties",
+            "应用场景": "applications",
+            "配方建议": "formulation_recommendations",
+            "过敏原信息": "allergen_info",
+            "法规信息": "regulatory_info",
+            
+            # Innovation analysis
+            "标题": "title",
+            "创新标题": "title",
+            "描述": "description",
+            "特性": "features",
+            "市场潜力": "market_potential",
+            "可行性评分": "feasibility_score",
+            "创新评分": "innovation_score",
+            "目标受众": "target_audience",
+            "时间线": "estimated_timeline",
+            "所需资源": "required_resources",
+            "竞争优势": "competitive_advantages",
+            "后续步骤": "next_steps",
+            "支持数据": "supporting_data",
+            
+            # Innovation rating
+            "评分": "rating_score",
+            "详细评分": "detailed_ratings",
+            "分析": "analysis",
+            "建议": "suggestions",
+        }
+        
+        # Return mapped key or original if not found
+        return key_mapping.get(key.strip(), key)
 
     async def analyze_consumer_insights(
         self,
@@ -1105,19 +1200,19 @@ class LangChainAnalysisService:
         provider_name = self.llm_service.default_provider
         
         prompt_template = """
-        You are an expert Product Validator.
-        Please evaluate the following innovation proposal based on the provided criteria.
+        你是一位产品验证专家。
+        请根据提供的标准评估以下创新提案。
         
-        Innovation Title: {title}
-        Description: {description}
+        创新标题：{title}
+        描述：{description}
         
-        Evaluation Criteria:
+        评估标准：
         {criteria}
         
-        Market Context:
+        市场背景：
         {market_context}
         
-        Provide a fair, objective rating with constructive feedback.
+        提供公平、客观的评分和建设性的反馈。
         """
         
         chain = self._build_analysis_chain(

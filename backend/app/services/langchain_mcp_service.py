@@ -246,7 +246,7 @@ class LangChainMCPService:
         self, 
         llm: Any, 
         tools: List[BaseTool], 
-        system_prompt: str = "You are a helpful assistant."
+        system_prompt: str = "你是一个有用的助手。"
     ) -> Any:
         """
         Create an agent chain with MCP tools (simplified version)

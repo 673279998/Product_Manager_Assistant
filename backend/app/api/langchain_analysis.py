@@ -466,17 +466,17 @@ async def _analyze_market_trends_with_agent(
     await analysis_service._create_analysis_agent(llm_provider)
     
     agent_prompt = f"""
-    Please conduct a comprehensive market trends analysis for: {query}
+    请为以下主题进行全面的市场趋势分析：{query}
     
-    Your analysis should include:
-    1. Current market overview and size
-    2. Key emerging trends and patterns
-    3. Growth opportunities and potential
-    4. Risks and challenges
-    5. Future outlook and predictions
+    你的分析应包括：
+    1. 当前市场概况和规模
+    2. 关键新兴趋势和模式
+    3. 增长机会和潜力
+    4. 风险和挑战
+    5. 未来展望和预测
     
-    Use available search tools to gather current market data and provide actionable insights.
-    Focus on the food industry and provide specific, data-driven analysis.
+    使用可用的搜索工具收集当前市场数据并提供可操作的洞察。
+    专注于食品行业，并提供具体、基于数据的分析。
     """
     
     # Execute agent
