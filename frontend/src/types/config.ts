@@ -59,7 +59,7 @@ export interface SearchProviderConfig {
 }
 
 export interface MCPServerConfig {
-  command: 'uvx' | 'npx'
+  command: string
   args: string[]
   env?: Record<string, string>
   values?: Record<string, any>

@@ -134,7 +134,7 @@ class SearchProvidersListResponse(BaseModel):
 
 class MCPServerConfig(BaseModel):
     """Schema for MCP server configuration"""
-    command: str = Field(..., description="Command to run (uvx or npx)")
+    command: str = Field(..., description="Command to run (e.g., python, node, npx, uvx, bash, etc.)")
     args: List[str] = Field(..., description="Command arguments")
     env: Optional[Dict[str, str]] = Field(default_factory=dict, description="Environment variables")
     values: Optional[Dict[str, Any]] = Field(default_factory=dict, description="Additional values")
@@ -142,8 +142,10 @@ class MCPServerConfig(BaseModel):
     @field_validator('command')
     @classmethod
     def validate_command(cls, v):
-        if v not in ['uvx', 'npx']:
-            raise ValueError("command must be 'uvx' or 'npx'")
+        # Common valid commands for MCP servers
+        valid_commands = ['python', 'node', 'npx', 'uvx', 'bash', 'sh', 'cmd', 'powershell']
+        if v not in valid_commands:
+            raise ValueError(f"command must be one of: {', '.join(valid_commands)}")
         return v
 
 

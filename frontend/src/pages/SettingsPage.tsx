@@ -269,7 +269,7 @@ export const SettingsPage: React.FC = () => {
       setEditingMCPServer({
         name: serverName,
         config: {
-          command: server.command as 'uvx' | 'npx',
+          command: server.command,
           args: server.args,
           env: {},
           values: {}
@@ -284,7 +284,7 @@ export const SettingsPage: React.FC = () => {
       // Get current servers
       const currentServers = mcpServers.reduce((acc, server) => {
         acc[server.server_name] = {
-          command: server.command as 'uvx' | 'npx',
+          command: server.command,
           args: server.args,
           env: {},
           values: {}
@@ -315,7 +315,7 @@ export const SettingsPage: React.FC = () => {
         .filter(s => s.server_name !== deletingMCPServer)
         .reduce((acc, server) => {
           acc[server.server_name] = {
-            command: server.command as 'uvx' | 'npx',
+            command: server.command,
             args: server.args,
             env: {},
             values: {}

@@ -23,7 +23,7 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
   mode
 }) => {
   const [serverName, setServerName] = useState(initialServerName || '')
-  const [command, setCommand] = useState<'uvx' | 'npx'>(initialConfig?.command || 'uvx')
+  const [command, setCommand] = useState<string>(initialConfig?.command || 'python')
   const [args, setArgs] = useState(initialConfig?.args.join(' ') || '')
   const [envVars, setEnvVars] = useState(
     initialConfig?.env ? Object.entries(initialConfig.env).map(([key, value]) => ({ key, value })) : []
@@ -110,10 +110,16 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
         <Select
           label="命令类型"
           value={command}
-          onChange={(e) => setCommand(e.target.value as 'uvx' | 'npx')}
+          onChange={(e) => setCommand(e.target.value)}
           options={[
+            { value: 'python', label: 'python (Python脚本)' },
+            { value: 'node', label: 'node (Node.js脚本)' },
+            { value: 'npx', label: 'npx (Node.js包)' },
             { value: 'uvx', label: 'uvx (Python包)' },
-            { value: 'npx', label: 'npx (Node.js包)' }
+            { value: 'bash', label: 'bash (Bash脚本)' },
+            { value: 'sh', label: 'sh (Shell脚本)' },
+            { value: 'cmd', label: 'cmd (Windows命令)' },
+            { value: 'powershell', label: 'PowerShell' }
           ]}
         />
 
