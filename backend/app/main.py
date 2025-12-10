@@ -4,16 +4,64 @@ import logging
 import sys
 from pathlib import Path
 
-# Setup logging
+# Setup logging with UTF-8 encoding support
+import io
+import locale
+
+def setup_logging_environment():
+    """设置日志环境，确保中文正确显示"""
+    # 检测当前系统的编码
+    system_encoding = locale.getpreferredencoding()
+    
+    # 如果是Windows系统，尝试设置控制台编码
+    if sys.platform == 'win32':
+        try:
+            # 设置控制台输出流的编码为UTF-8
+            sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+            sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
+            
+            # 尝试设置控制台代码页为UTF-8（65001）
+            import subprocess
+            result = subprocess.run(['chcp', '65001'], shell=True, capture_output=True, text=True)
+            if result.returncode == 0:
+                print(f"控制台代码页已设置为UTF-8: {result.stdout.strip()}")
+            else:
+                print(f"控制台代码页设置失败，使用系统编码: {system_encoding}")
+        except Exception as e:
+            print(f"Windows编码设置异常: {e}")
+    
+    print(f"系统编码: {system_encoding}")
+    print(f"标准输出编码: {sys.stdout.encoding}")
+    return system_encoding
+
+# 初始化日志环境
+system_encoding = setup_logging_environment()
+
 log_file = Path(__file__).resolve().parent.parent / "backend.log"
+
+# 创建处理程序
+handlers = [
+    logging.FileHandler(log_file, encoding='utf-8')
+]
+
+# 为StreamHandler设置UTF-8编码
+if sys.platform == 'win32':
+    # Windows系统使用明确的UTF-8编码
+    stream_handler = logging.StreamHandler(stream=sys.stdout)
+    stream_handler.encoding = 'utf-8'
+    handlers.append(stream_handler)
+else:
+    # 其他系统使用默认编码
+    stream_handler = logging.StreamHandler(sys.stdout)
+    stream_handler.encoding = 'utf-8'
+    handlers.append(stream_handler)
+
 logging.basicConfig(
     level=logging.DEBUG,
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.FileHandler(log_file, encoding='utf-8'),
-        logging.StreamHandler(sys.stdout)
-    ]
+    handlers=handlers
 )
+
 # Reduce noise from third-party libraries
 logging.getLogger("httpx").setLevel(logging.WARNING)
 logging.getLogger("httpcore").setLevel(logging.WARNING)

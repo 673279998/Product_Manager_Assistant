@@ -13,6 +13,7 @@ import { IngredientResult } from '../components/analysis/IngredientResult'
 import { Loading } from '../components/Loading'
 import { useToast } from '../components/Toast'
 import { shouldLogError } from '../utils/errorHandler'
+import { normalizeAnalysisData } from '../utils/analysisNormalizer'
 import { getAllProjects } from '../services/projectService'
 import { getLLMProviders } from '../services/configService'
 import {
@@ -301,7 +302,7 @@ export const AnalysisPage: React.FC = () => {
             <>
               {result.type === 'market_trends' && (
                 <MarketTrendsResult
-                  result={result.analysis as any}
+                  result={normalizeAnalysisData(result.analysis, 'market_trends')}
                   searchResults={result.search_results}
                   fullResult={result}
                 />
@@ -309,7 +310,7 @@ export const AnalysisPage: React.FC = () => {
 
               {result.type === 'competitor' && (
                 <CompetitorResult
-                  result={result.analysis as any}
+                  result={normalizeAnalysisData(result.analysis, 'competitor')}
                   searchResults={result.search_results}
                   fullResult={result}
                 />
@@ -317,7 +318,7 @@ export const AnalysisPage: React.FC = () => {
 
               {result.type === 'consumer_insights' && (
                 <ConsumerInsightsResult
-                  result={result.analysis as any}
+                  result={normalizeAnalysisData(result.analysis, 'consumer_insights')}
                   searchResults={result.search_results}
                   fullResult={result}
                 />
@@ -325,7 +326,7 @@ export const AnalysisPage: React.FC = () => {
 
               {result.type === 'ingredient' && (
                 <IngredientResult
-                  result={result.analysis as any}
+                  result={normalizeAnalysisData(result.analysis, 'ingredient')}
                   searchResults={result.search_results}
                   fullResult={result}
                 />

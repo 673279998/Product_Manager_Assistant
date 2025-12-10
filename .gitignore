@@ -21,7 +21,7 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
-
+.iflow/
 # Node
 node_modules/
 npm-debug.log*

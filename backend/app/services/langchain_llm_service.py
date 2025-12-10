@@ -16,7 +16,15 @@ from langchain_core.runnables import RunnablePassthrough, RunnableParallel
 
 # LangChain provider imports
 from langchain_openai import ChatOpenAI
-from langchain_anthropic import ChatAnthropic
+
+# Optional import for Anthropic - may not be installed
+try:
+    from langchain_anthropic import ChatAnthropic
+    ANTHROPIC_AVAILABLE = True
+except ImportError:
+    ChatAnthropic = None
+    ANTHROPIC_AVAILABLE = False
+    logging.warning("langchain_anthropic not installed. Anthropic provider will be unavailable.")
 
 # Custom exception
 class LangChainLLMException(Exception):
@@ -150,6 +158,10 @@ class LangChainLLMService:
             )
         
         elif api_type == ProviderType.ANTHROPIC:
+            if not ANTHROPIC_AVAILABLE or ChatAnthropic is None:
+                raise LangChainLLMException(
+                    "Anthropic provider not available. Please install langchain-anthropic package."
+                )
             return ChatAnthropic(
                 api_key=api_key,
                 base_url=config.get("base_url", "https://api.anthropic.com"),
