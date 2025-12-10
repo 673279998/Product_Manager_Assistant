@@ -275,6 +275,10 @@ class LangChainAnalysisService:
                 **search_kwargs
             )
             
+            logger.info(f"Search completed. Found {len(search_results)} results for query: {query}")
+            if search_results:
+                logger.debug(f"First search result: {search_results[0].to_dict()}")
+            
             if not search_results:
                 raise LangChainLLMException("No search results found for market trends analysis")
             
@@ -300,12 +304,21 @@ class LangChainAnalysisService:
                 "context": context
             })
             
+            # Log LLM output
+            logger.info("LLM analysis completed")
+            if hasattr(result, 'dict'):
+                logger.debug(f"LLM Structured Output: {json.dumps(result.dict(), ensure_ascii=False, default=str)}")
+            else:
+                logger.debug(f"LLM Raw Output: {result}")
+            
             # Step 5: Prepare enhanced result
             if use_structured_output and isinstance(result, MarketTrendsAnalysis):
                 analysis_dict = result.dict()
             else:
                 # Parse string output
                 analysis_dict = self._parse_string_analysis(result)
+            
+            logger.debug(f"Final analysis dict: {json.dumps(analysis_dict, ensure_ascii=False, default=str)}")
             
             enhanced_result = {
                 "id": None,
@@ -405,7 +418,10 @@ class LangChainAnalysisService:
                 provider=search_provider,
                 num_results=num_results // len(search_queries)
             )
+            logger.debug(f"Search for '{query}' returned {len(results)} results")
             all_results.extend(results)
+        
+        logger.info(f"Total search results for competitor analysis: {len(all_results)}")
         
         # Prepare context
         context = self.search_service.format_results_for_llm(all_results)
@@ -422,6 +438,12 @@ class LangChainAnalysisService:
             "input": f"Provide comprehensive analysis of {competitor_name}",
             "context": context
         })
+        
+        logger.info(f"Competitor analysis LLM completed for {competitor_name}")
+        if hasattr(result, 'dict'):
+            logger.debug(f"LLM Structured Output: {json.dumps(result.dict(), ensure_ascii=False, default=str)}")
+        else:
+            logger.debug(f"LLM Raw Output: {result}")
         
         # Prepare result
         analysis_dict = result.dict() if isinstance(result, CompetitorAnalysis) else self._parse_string_analysis(result)
@@ -484,6 +506,9 @@ class LangChainAnalysisService:
         
         # Execute agent
         agent_result = await self.analysis_agent.ainvoke({"input": agent_prompt})
+        
+        logger.info(f"Agent analysis completed for {competitor_name}")
+        logger.debug(f"Agent Result: {json.dumps(agent_result, ensure_ascii=False, default=str)}")
         
         # Prepare enhanced result
         enhanced_result = {

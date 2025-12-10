@@ -16,77 +16,104 @@ export const MarketTrendsResult: React.FC<MarketTrendsResultProps> = ({
   searchResults,
   fullResult
 }) => {
+  // Guard clause for missing or empty result
+  if (!result || Object.keys(result).length === 0) {
+    return (
+      <div className="bg-white rounded-lg shadow p-6 text-center">
+        <p className="text-gray-500">暂无分析结果</p>
+      </div>
+    )
+  }
+
+  // Ensure arrays exist to prevent mapping errors
+  const keyTrends = Array.isArray(result.key_trends) ? result.key_trends : []
+  const opportunities = Array.isArray(result.opportunities) ? result.opportunities : []
+  const risks = Array.isArray(result.risks) ? result.risks : []
+  const safeSearchResults = Array.isArray(searchResults) ? searchResults : []
+
   return (
     <div className="space-y-6">
       {/* Summary Section */}
       <div className="bg-white rounded-lg shadow p-6">
         <h3 className="text-lg font-semibold text-gray-900 mb-3">市场概况</h3>
-        <p className="text-gray-700 whitespace-pre-wrap">{result.summary}</p>
+        <p className="text-gray-700 whitespace-pre-wrap">{result.summary || '暂无概况'}</p>
       </div>
 
       {/* Key Trends Section */}
       <div className="bg-white rounded-lg shadow p-6">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">关键趋势</h3>
-        <div className="space-y-4">
-          {result.key_trends.map((trend, index) => (
-            <div key={index} className="border-l-4 border-blue-500 pl-4">
-              <h4 className="font-medium text-gray-900 mb-1">{trend.name}</h4>
-              <p className="text-gray-700 text-sm mb-2">{trend.description}</p>
-              <span className="inline-block px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded">
-                影响: {trend.impact}
-              </span>
-            </div>
-          ))}
-        </div>
+        {keyTrends.length > 0 ? (
+          <div className="space-y-4">
+            {keyTrends.map((trend, index) => (
+              <div key={index} className="border-l-4 border-blue-500 pl-4">
+                <h4 className="font-medium text-gray-900 mb-1">{trend.name}</h4>
+                <p className="text-gray-700 text-sm mb-2">{trend.description}</p>
+                <span className="inline-block px-2 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded">
+                  影响: {trend.impact}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-gray-500 text-sm">暂无趋势数据</p>
+        )}
       </div>
 
       {/* Opportunities Section */}
       <div className="bg-white rounded-lg shadow p-6">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">市场机会</h3>
-        <div className="space-y-4">
-          {result.opportunities.map((opportunity, index) => (
-            <div key={index} className="border-l-4 border-green-500 pl-4">
-              <p className="text-gray-700 mb-2">{opportunity.description}</p>
-              <div className="text-sm text-gray-600 space-y-1">
-                <p><span className="font-medium">目标人群:</span> {opportunity.target_audience}</p>
-                <p><span className="font-medium">建议:</span> {opportunity.recommendation}</p>
+        {opportunities.length > 0 ? (
+          <div className="space-y-4">
+            {opportunities.map((opportunity, index) => (
+              <div key={index} className="border-l-4 border-green-500 pl-4">
+                <p className="text-gray-700 mb-2">{opportunity.description}</p>
+                <div className="text-sm text-gray-600 space-y-1">
+                  <p><span className="font-medium">目标人群:</span> {opportunity.target_audience}</p>
+                  <p><span className="font-medium">建议:</span> {opportunity.recommendation}</p>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-gray-500 text-sm">暂无机会数据</p>
+        )}
       </div>
 
       {/* Risks Section */}
       <div className="bg-white rounded-lg shadow p-6">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">潜在风险</h3>
-        <div className="space-y-4">
-          {result.risks.map((risk, index) => (
-            <div key={index} className="border-l-4 border-red-500 pl-4">
-              <p className="text-gray-700 mb-2">{risk.description}</p>
-              <div className="text-sm text-gray-600 space-y-1">
-                <p>
-                  <span className="font-medium">严重程度:</span>{' '}
-                  <span className={`px-2 py-0.5 rounded text-xs font-medium ${
-                    risk.severity === '高' ? 'bg-red-100 text-red-800' :
-                    risk.severity === '中' ? 'bg-yellow-100 text-yellow-800' :
-                    'bg-gray-100 text-gray-800'
-                  }`}>
-                    {risk.severity}
-                  </span>
-                </p>
-                <p><span className="font-medium">缓解措施:</span> {risk.mitigation}</p>
+        {risks.length > 0 ? (
+          <div className="space-y-4">
+            {risks.map((risk, index) => (
+              <div key={index} className="border-l-4 border-red-500 pl-4">
+                <p className="text-gray-700 mb-2">{risk.description}</p>
+                <div className="text-sm text-gray-600 space-y-1">
+                  <p>
+                    <span className="font-medium">严重程度:</span>{' '}
+                    <span className={`px-2 py-0.5 rounded text-xs font-medium ${
+                      risk.severity === '高' ? 'bg-red-100 text-red-800' :
+                      risk.severity === '中' ? 'bg-yellow-100 text-yellow-800' :
+                      'bg-gray-100 text-gray-800'
+                    }`}>
+                      {risk.severity}
+                    </span>
+                  </p>
+                  <p><span className="font-medium">缓解措施:</span> {risk.mitigation}</p>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-gray-500 text-sm">暂无风险数据</p>
+        )}
       </div>
 
       {/* Search Results Section */}
-      {searchResults.length > 0 && (
+      {safeSearchResults.length > 0 && (
         <div className="bg-white rounded-lg shadow p-6">
           <h3 className="text-lg font-semibold text-gray-900 mb-4">参考来源</h3>
           <div className="space-y-3">
-            {searchResults.slice(0, 5).map((result, index) => (
+            {safeSearchResults.slice(0, 5).map((result, index) => (
               <div key={index} className="border-b border-gray-200 pb-3 last:border-b-0">
                 <a
                   href={result.url}
