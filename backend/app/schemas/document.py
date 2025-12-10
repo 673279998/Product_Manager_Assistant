@@ -12,12 +12,21 @@ class DocumentTemplateInfo(BaseModel):
     name: str
     description: str
     required_fields: list[str]
+    optional_fields: list[str] = []
+    langchain_features: list[str] = []
 
 
 class DocumentGenerateRequest(BaseModel):
     """文档生成请求"""
     project_id: Optional[str] = None
-    template_type: Literal["product_brief", "market_analysis", "product_spec"]
+    template_type: Literal[
+        "product_brief", 
+        "market_analysis", 
+        "product_specification",
+        "innovation_proposal",
+        "consumer_insights",
+        "competitive_analysis"
+    ]
     title: str
     data: dict = Field(default_factory=dict, description="模板数据")
     llm_provider: str = "openai"

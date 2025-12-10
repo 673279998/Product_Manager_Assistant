@@ -56,6 +56,39 @@ export const DocumentsPage: React.FC = () => {
   const [deletingDocument, setDeletingDocument] = useState<Document | null>(null)
   const [isDeleting, setIsDeleting] = useState(false)
 
+  // Field name translations
+  const FIELD_TRANSLATIONS: Record<string, string> = {
+    product_name: '产品名称',
+    category: '类别',
+    target_market: '目标市场',
+    innovation_features: '创新特性',
+    competitive_analysis: '竞争分析',
+    market_research: '市场调研',
+    product_category: '产品类别',
+    competitor_data: '竞品数据',
+    consumer_insights: '消费者洞察',
+    trend_analysis: '趋势分析',
+    features: '功能特性',
+    technical_specs: '技术规格',
+    quality_standards: '质量标准',
+    regulatory_info: '法规信息',
+    project_title: '项目标题',
+    innovation_type: '创新类型',
+    objectives: '目标',
+    background: '背景',
+    methodology: '方法论',
+    expected_outcomes: '预期成果',
+    timeline: '时间线',
+    target_audience: '目标受众',
+    research_methodology: '研究方法',
+    findings: '发现',
+    recommendations: '建议',
+    competitors: '竞争对手',
+    market_positioning: '市场定位',
+    swot_analysis: 'SWOT分析',
+    strategic_recommendations: '战略建议'
+  }
+
   // Load initial data
   useEffect(() => {
     loadTemplates()
@@ -437,7 +470,7 @@ export const DocumentsPage: React.FC = () => {
                     {template.description}
                   </p>
                   <div className="text-xs text-gray-500">
-                    必需字段: {template.required_fields.join(', ')}
+                    必需字段: {template.required_fields.map(f => FIELD_TRANSLATIONS[f] || f).join(', ')}
                   </div>
                 </div>
               ))}
@@ -477,14 +510,14 @@ export const DocumentsPage: React.FC = () => {
                 {selectedTemplate.required_fields.map((field) => (
                   <div key={field}>
                     <label htmlFor={field} className="block text-sm font-medium text-gray-700 mb-1">
-                      {field} *
+                      {FIELD_TRANSLATIONS[field] || field} *
                     </label>
                     <input
                       type="text"
                       id={field}
                       value={templateData[field] || ''}
                       onChange={(e) => handleTemplateDataChange(field, e.target.value)}
-                      placeholder={`输入 ${field}`}
+                      placeholder={`输入 ${FIELD_TRANSLATIONS[field] || field}`}
                       className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                       disabled={isLoading}
                     />

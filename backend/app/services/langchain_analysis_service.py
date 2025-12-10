@@ -1148,6 +1148,201 @@ class LangChainAnalysisService:
             db.rollback()
             raise
 
+    async def generate_document(
+        self,
+        template_type: str,
+        data: Dict[str, Any],
+        llm_provider: str = "openai"
+    ) -> Dict[str, Any]:
+        """
+        Generate document using LangChain
+        """
+        # Document templates
+        TEMPLATES = {
+            "product_brief": {
+                "name": "产品简报",
+                "prompt_template": """请基于以下信息生成一份产品简报：
+
+产品名称：{product_name}
+产品类别：{category}
+目标市场：{target_market}
+{additional_info}
+
+请生成一份专业的产品简报，包含以下部分：
+1. 产品概述
+2. 市场定位
+3. 目标消费者
+4. 核心卖点
+5. 产品特点
+6. 竞争优势
+
+使用Markdown格式，结构清晰，内容专业。"""
+            },
+            "market_analysis": {
+                "name": "市场分析报告",
+                "prompt_template": """请基于以下信息生成一份市场分析报告：
+
+产品类别：{product_category}
+目标市场：{target_market}
+{additional_info}
+
+请生成一份专业的市场分析报告，包含以下部分：
+1. 执行摘要
+2. 市场概况
+3. 市场规模与增长趋势
+4. 消费者洞察
+5. 竞争格局分析
+6. 市场机会与威胁
+7. 战略建议
+
+使用Markdown格式，包含数据分析和专业见解。"""
+            },
+            "product_specification": {
+                "name": "产品规格书",
+                "prompt_template": """请基于以下信息生成一份产品规格书：
+
+产品名称：{product_name}
+产品类别：{category}
+功能特性：{features}
+{additional_info}
+
+请生成一份专业的产品规格书，包含以下部分：
+1. 产品基本信息
+2. 产品描述
+3. 技术规格
+4. 功能特性详解
+5. 性能指标
+6. 质量标准
+7. 包装与储存
+
+使用Markdown格式，内容详细准确。"""
+            },
+            "innovation_proposal": {
+                "name": "创新提案",
+                "prompt_template": """请基于以下信息生成一份创新项目提案：
+
+项目标题：{project_title}
+创新类型：{innovation_type}
+目标：{objectives}
+{additional_info}
+
+请生成一份专业的创新提案，包含以下部分：
+1. 项目背景
+2. 创新方案描述
+3. 预期目标与价值
+4. 实施方法
+5. 资源需求
+6. 风险评估
+7. 时间规划
+
+使用Markdown格式，逻辑严密，具有说服力。"""
+            },
+            "consumer_insights": {
+                "name": "消费者洞察报告",
+                "prompt_template": """请基于以下信息生成一份消费者洞察报告：
+
+目标受众：{target_audience}
+产品类别：{product_category}
+{additional_info}
+
+请生成一份深度的消费者洞察报告，包含以下部分：
+1. 受众画像
+2. 消费行为分析
+3. 需求与痛点
+4. 购买决策因素
+5. 使用场景分析
+6. 产品改进建议
+
+使用Markdown格式，洞察深刻，数据支持。"""
+            },
+            "competitive_analysis": {
+                "name": "竞争分析报告",
+                "prompt_template": """请基于以下信息生成一份竞争分析报告：
+
+竞争对手：{competitors}
+产品类别：{product_category}
+{additional_info}
+
+请生成一份全面的竞争分析报告，包含以下部分：
+1. 竞争对手概览
+2. 产品对比分析
+3. 价格策略分析
+4. 渠道策略分析
+5. 营销策略分析
+6. SWOT分析
+7. 竞争策略建议
+
+使用Markdown格式，分析透彻，对比鲜明。"""
+            }
+        }
+
+        if template_type not in TEMPLATES:
+            # Fallback for product_spec vs product_specification if needed, 
+            # though we standardized on product_specification
+            if template_type == "product_spec" and "product_specification" in TEMPLATES:
+                template = TEMPLATES["product_specification"]
+            else:
+                raise LangChainAnalysisException(f"Unknown template type: {template_type}")
+        else:
+            template = TEMPLATES[template_type]
+        
+        # Prepare variables
+        prompt_template = template["prompt_template"]
+        
+        # Extract variables from prompt template (simple extraction)
+        import re
+        vars_in_prompt = re.findall(r'\{(\w+)\}', prompt_template)
+        
+        template_vars = {}
+        additional_data = {}
+        
+        for key, value in data.items():
+            if key in vars_in_prompt:
+                template_vars[key] = value
+            else:
+                additional_data[key] = value
+                
+        # Handle missing variables
+        for var in vars_in_prompt:
+            if var not in template_vars and var != "additional_info":
+                template_vars[var] = "未提供"
+        
+        # Format additional info
+        if "additional_info" in vars_in_prompt:
+            if additional_data:
+                info_str = "\n".join([f"{k}: {v}" for k, v in additional_data.items()])
+                template_vars["additional_info"] = f"\n附加信息：\n{info_str}"
+            else:
+                template_vars["additional_info"] = ""
+        
+        # Build chain
+        chain = self._build_analysis_chain(
+            provider_name=llm_provider,
+            prompt_template=prompt_template
+        )
+        
+        # Execute
+        try:
+            content = await chain.ainvoke(template_vars)
+            
+            # Format result
+            return {
+                "document_id": f"doc_{datetime.now().strftime('%Y%m%d%H%M%S')}",
+                "title": data.get("title", f"{template['name']} - {datetime.now().strftime('%Y-%m-%d')}"),
+                "content": content,
+                "format": "markdown",
+                "created_at": datetime.utcnow().isoformat(),
+                "metadata": {
+                    "template_type": template_type,
+                    "llm_provider": llm_provider
+                },
+                "word_count": len(content),
+                "sections": [] # Could parse sections if needed
+            }
+        except Exception as e:
+            logger.error(f"Document generation failed: {e}")
+            raise LangChainAnalysisException(f"Document generation failed: {str(e)}")
+
 # Global service instance
 _langchain_analysis_service: Optional[LangChainAnalysisService] = None
 

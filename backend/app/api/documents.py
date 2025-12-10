@@ -172,9 +172,7 @@ async def generate_document(
             document_service.generate_document(
                 template_type=request.template_type,
                 data=request.data,
-                output_format=request.output_format,
-                include_analysis=request.include_analysis,
-                style_preferences=request.style_preferences
+                llm_provider=request.llm_provider
             ),
             timeout=DOCUMENT_TIMEOUT
         )

@@ -7,11 +7,19 @@ export interface DocumentTemplate {
   name: string
   description: string
   required_fields: string[]
+  optional_fields?: string[]
+  langchain_features?: string[]
 }
 
 export interface DocumentGenerateRequest {
   project_id?: string
-  template_type: 'product_brief' | 'market_analysis' | 'product_spec'
+  template_type: 
+    | 'product_brief' 
+    | 'market_analysis' 
+    | 'product_specification'
+    | 'innovation_proposal'
+    | 'consumer_insights'
+    | 'competitive_analysis'
   title: string
   data: Record<string, string>
   llm_provider: string
