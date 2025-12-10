@@ -4,8 +4,15 @@ Enhanced search with LangChain integration and traditional search providers
 """
 from typing import List, Dict, Any, Optional, Union
 import logging
+import requests
+import asyncio
+import json
 from dataclasses import dataclass
 from datetime import datetime
+
+from .langchain_mcp_service import LangChainMCPService
+
+logger = logging.getLogger(__name__)
 
 # LangChain imports (simplified for 1.1.0+)
 from langchain_core.tools import BaseTool, tool
@@ -47,7 +54,18 @@ class SearchService:
         self.serpapi_key = serpapi_key
         self.tavily_key = tavily_key
         self.mcp_client = mcp_client
+        self.logger = logging.getLogger(__name__)
     
+    @property
+    def available_providers(self) -> List[str]:
+        """Get list of available providers"""
+        providers = []
+        if self.tavily_key:
+            providers.append("tavily")
+        if self.serpapi_key:
+            providers.append("serpapi")
+        return providers
+
     def get_provider_status(self):
         """Get provider status for health check"""
         return {
@@ -56,9 +74,108 @@ class SearchService:
             "mcp": bool(self.mcp_client)
         }
 
+    async def search(self, query: str, provider: str = "auto", num_results: int = 10, **kwargs) -> List['SearchResult']:
+        """
+        Execute search using traditional providers
+        """
+        if provider == "auto":
+            provider = self._auto_select_provider()
+            
+        if provider == "tavily" and self.tavily_key:
+            return await self._search_tavily(query, num_results)
+        elif provider in ["serpapi", "google"] and self.serpapi_key:
+            return await self._search_serpapi(query, num_results)
+        else:
+             self.logger.warning(f"Search provider '{provider}' requested but not available/configured")
+             return []
+
+    def _auto_select_provider(self):
+        if self.tavily_key:
+            return "tavily"
+        if self.serpapi_key:
+            return "serpapi"
+        return "none"
+
+    async def _search_tavily(self, query: str, num_results: int) -> List['SearchResult']:
+        """Search using Tavily API"""
+        try:
+            loop = asyncio.get_event_loop()
+            
+            def _do_request():
+                payload = {
+                    "api_key": self.tavily_key,
+                    "query": query,
+                    "search_depth": "basic",
+                    "max_results": num_results
+                }
+                response = requests.post("https://api.tavily.com/search", json=payload, timeout=10)
+                response.raise_for_status()
+                return response.json()
+
+            data = await loop.run_in_executor(None, _do_request)
+            
+            results = []
+            for item in data.get("results", []):
+                results.append(SearchResult(
+                    title=item.get("title", ""),
+                    url=item.get("url", ""),
+                    snippet=item.get("content", ""),
+                    source="tavily"
+                ))
+            return results
+            
+        except Exception as e:
+            self.logger.error(f"Tavily search failed: {e}")
+            raise SearchAPIException(f"Tavily search failed: {str(e)}")
+
+    async def _search_serpapi(self, query: str, num_results: int) -> List['SearchResult']:
+        """Search using SerpAPI"""
+        try:
+            loop = asyncio.get_event_loop()
+            
+            def _do_request():
+                params = {
+                    "api_key": self.serpapi_key,
+                    "q": query,
+                    "num": num_results,
+                    "engine": "google"
+                }
+                response = requests.get("https://serpapi.com/search", params=params, timeout=10)
+                response.raise_for_status()
+                return response.json()
+
+            data = await loop.run_in_executor(None, _do_request)
+            
+            results = []
+            organic_results = data.get("organic_results", [])
+            for item in organic_results:
+                results.append(SearchResult(
+                    title=item.get("title", ""),
+                    url=item.get("link", ""),
+                    snippet=item.get("snippet", ""),
+                    source="serpapi"
+                ))
+            return results
+            
+        except Exception as e:
+            self.logger.error(f"SerpAPI search failed: {e}")
+            raise SearchAPIException(f"SerpAPI search failed: {str(e)}")
+
 class SearchResult:
     """Simple search result for compatibility"""
-    pass
+    def __init__(self, title: str, url: str, snippet: str, source: str):
+        self.title = title
+        self.url = url
+        self.snippet = snippet
+        self.source = source
+        
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "title": self.title,
+            "url": self.url,
+            "snippet": self.snippet,
+            "source": self.source
+        }
 
 class SearchAPIException(Exception):
     """Search API exception for compatibility"""
@@ -71,21 +188,6 @@ class LangChainSearchException(Exception):
 @dataclass
 class EnhancedSearchResult:
     """Enhanced search result with LangChain integration"""
-    query: str
-    results: List[Dict[str, Any]]
-    provider: str
-    timestamp: datetime
-    total_results: int
-    search_time: float
-    metadata: Dict[str, Any]
-
-from .langchain_mcp_service import LangChainMCPService, get_langchain_mcp_service
-
-logger = logging.getLogger(__name__)
-
-@dataclass
-class EnhancedSearchResult:
-    """Enhanced search result with additional metadata"""
     title: str
     url: str
     snippet: str
@@ -103,6 +205,7 @@ class EnhancedSearchResult:
             "relevance_score": self.relevance_score,
             "metadata": self.metadata or {}
         }
+
 
 class LangChainSearchService:
     """

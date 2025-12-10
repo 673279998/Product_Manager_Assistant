@@ -449,6 +449,86 @@ async def get_search_providers():
         )
 
 
+@router.post("/search", response_model=SuccessResponse)
+async def update_search_provider(
+    provider_config: SearchProviderConfig
+):
+    """
+    Update search provider configuration - LangChain Enhanced
+    """
+    try:
+        integration_service = get_langchain_integration_service()
+        
+        if not integration_service.initialized:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="LangChain services not initialized"
+            )
+        
+        # Update provider using LangChain Config Service
+        integration_service.config_service.update_langchain_search_provider(
+            provider_name=provider_config.provider_name,
+            enabled=provider_config.enabled,
+            api_key=provider_config.api_key
+        )
+        
+        # Re-initialize search service to apply changes
+        await integration_service.reinitialize_service("search")
+        
+        return SuccessResponse(
+            success=True,
+            message=f"Search provider '{provider_config.provider_name}' updated successfully"
+        )
+        
+    except Exception as e:
+        logger.error(f"Failed to update search provider: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to update search provider: {str(e)}"
+        )
+
+
+@router.post("/search/test", response_model=SuccessResponse)
+async def test_search_provider(
+    provider_config: SearchProviderConfig
+):
+    """
+    Test search provider connection
+    """
+    try:
+        # Create a temporary search service with the provided config
+        from ..services.langchain_search_service import LangChainSearchService
+        
+        serpapi_key = provider_config.api_key if provider_config.provider_name == "serpapi" else None
+        tavily_key = provider_config.api_key if provider_config.provider_name == "tavily" else None
+        
+        # We don't need MCP for this test
+        temp_service = LangChainSearchService(
+            serpapi_key=serpapi_key,
+            tavily_key=tavily_key,
+            enable_langchain_tools=False
+        )
+        
+        # Perform a simple search
+        await temp_service.search(
+            query="test",
+            provider=provider_config.provider_name,
+            num_results=1
+        )
+        
+        return SuccessResponse(
+            success=True,
+            message=f"Successfully connected to {provider_config.provider_name}"
+        )
+        
+    except Exception as e:
+        logger.error(f"Failed to test search provider: {e}")
+        return SuccessResponse(
+            success=False,
+            message=f"Connection failed: {str(e)}"
+        )
+
+
 # ============================================================================
 # MCP Configuration Endpoints - LangChain Enhanced
 # ============================================================================

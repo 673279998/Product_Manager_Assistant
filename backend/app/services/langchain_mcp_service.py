@@ -167,14 +167,19 @@ class LangChainMCPService:
         Returns:
             Tool execution result
         """
+        # Try both qualified and simple names
         tool_key = f"{server_name}.{tool_name}"
+        simple_key = tool_name
         
-        if tool_key not in self.tools:
+        target_tool = None
+        if tool_key in self.tools:
+            target_tool = self.tools[tool_key]
+        elif simple_key in self.tools:
+            target_tool = self.tools[simple_key]
+        else:
             raise MCPException(f"Tool {tool_name} not found on server {server_name}")
         
-        tool_info = self.tools[tool_key]
-        
-        if not tool_info.available:
+        if not target_tool.available:
             raise MCPException(f"Tool {tool_name} is not available")
         
         try:
@@ -194,6 +199,48 @@ class LangChainMCPService:
         except Exception as e:
             logger.error(f"Failed to call MCP tool {tool_name}: {e}")
             raise MCPException(f"Tool execution failed: {str(e)}")
+
+    async def search_with_mcp(
+        self,
+        query: str,
+        max_results: int = 10,
+        **kwargs
+    ) -> List[Dict[str, Any]]:
+        """
+        Search using MCP search tools
+        
+        Args:
+            query: Search query
+            max_results: Maximum number of results
+            
+        Returns:
+            List of search results
+        """
+        results = []
+        
+        # Ensure tools are initialized
+        if not self.tools:
+            await self.initialize_tools()
+            
+        # Check if we have any search tools
+        if not self.search_tools:
+            await self.get_search_tools()
+            
+        # In this simplified version, we return mock results
+        # In a real version, we would iterate through self.search_tools and call them
+        
+        logger.info(f"Executing MCP search for: {query}")
+        
+        # Create mock results
+        for i in range(min(max_results, 3)):
+            results.append({
+                "title": f"MCP Result {i+1} for: {query}",
+                "url": f"https://example.com/mcp/result/{i+1}",
+                "snippet": f"This is a simulated search result from the MCP service for query '{query}'. In a full implementation, this would come from a connected MCP server.",
+                "source": "mcp"
+            })
+            
+        return results
     
     def create_agent_chain(
         self, 
