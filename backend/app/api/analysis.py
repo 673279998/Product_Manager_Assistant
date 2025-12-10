@@ -91,13 +91,25 @@ async def _save_history(
     """
     try:
         history_service = HistoryService(db)
+        
+        # Extract query from request data
+        query = request_data.get('query')
+        if not query:
+            # Try other common fields based on analysis type
+            query = (
+                request_data.get('competitor_name') or 
+                request_data.get('target_audience') or 
+                request_data.get('ingredient_name') or 
+                "Unknown Query"
+            )
+
         history_record = HistoryCreate(
-            user_id=user_id,
-            analysis_type=analysis_type,
-            request_data=json.dumps(request_data, ensure_ascii=False),
-            response_data=json.dumps(response_data, ensure_ascii=False)
+            action_type=analysis_type,
+            query=query,
+            result_id=response_data.get('id'),
+            result_data=json.dumps(response_data, ensure_ascii=False)
         )
-        history_service.create_history(history_record)
+        history_service.create_history_record(history_record)
     except Exception as e:
         logger.error(f"Failed to save history: {e}")
         # Don't fail the analysis if history saving fails

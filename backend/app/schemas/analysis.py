@@ -53,10 +53,10 @@ class IngredientAnalysisRequest(BaseModel):
 
 class SearchResultSchema(BaseModel):
     """Schema for search result"""
-    title: str
-    url: str
-    snippet: str
-    source: str
+    title: Optional[str] = None
+    url: Optional[str] = None
+    snippet: Optional[str] = None
+    source: Optional[str] = None
 
 
 class MarketTrendItem(BaseModel):
