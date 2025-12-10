@@ -610,6 +610,10 @@ async def get_mcp_servers():
                 description = str(tool_info)
                 schema = {}
 
+            # Skip mock tools (server_name starts with "mock_")
+            if server_name.startswith("mock_"):
+                continue
+
             # If this server wasn't in config, add it now
             if server_name not in servers:
                 # Try to find if it matches a config by values.name
@@ -699,6 +703,24 @@ async def test_mcp_server_connection(request: MCPServerTestRequest):
         import asyncio
         
         # Build command list
+        # On Windows, try to add .cmd extension for npx/uvx commands if needed
+        import sys
+        if sys.platform == "win32":
+            # For common Node.js commands, try both .cmd and plain versions
+            if command in ["npx", "uvx"]:
+                # First try with .cmd extension (Windows command script)
+                import shutil
+                cmd_with_ext = f"{command}.cmd"
+                if shutil.which(cmd_with_ext) is not None:
+                    command = cmd_with_ext
+                    logger.info(f"Using Windows command: {command}")
+                elif shutil.which(command) is None:
+                    # Command not found in PATH, provide helpful error
+                    raise FileNotFoundError(
+                        f"Command '{command}' not found. On Windows, ensure Node.js is installed "
+                        f"and added to PATH, or use the full path to {command}.cmd"
+                    )
+        
         cmd_list = [command] + args
         
         try:
@@ -748,10 +770,23 @@ async def test_mcp_server_connection(request: MCPServerTestRequest):
                     tools_count=tools_count_from_config
                 )
                 
-        except FileNotFoundError:
+        except FileNotFoundError as e:
+            # Use the exception message which may contain more detailed information
+            error_msg = str(e)
+            if not error_msg or error_msg.startswith("[Errno 2]"):
+                # Default message, provide more helpful info
+                if command in ["npx", "npm", "node"]:
+                    error_msg = f"Command '{command}' not found. Please install Node.js and ensure it's in your PATH."
+                elif command == "uvx":
+                    error_msg = f"Command '{command}' not found. Please install uv (pip install uv) and ensure it's in your PATH."
+                elif command == "python":
+                    error_msg = f"Command '{command}' not found. Python may not be installed or not in PATH."
+                else:
+                    error_msg = f"Command '{command}' not found. Please ensure the command is installed and available in PATH."
+            
             return MCPServerTestResponse(
                 success=False,
-                message=f"Command not found: '{command}'",
+                message=error_msg,
                 tools_count=tools_count_from_config
             )
         except Exception as e:

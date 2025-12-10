@@ -145,13 +145,14 @@ async def startup_event():
         mcp_servers = config_service.get_mcp_servers()
         
         # Initialize default search tools if no MCP servers are configured
-        if not mcp_servers:
-            print("No MCP servers found, initializing default search tools...")
-            try:
-                config_service.initialize_default_search_tools()
-                print("Default search tools initialized successfully")
-            except Exception as e:
-                print(f"Failed to initialize default search tools: {e}")
+        # Disabled per user request to remove built-in example MCPs
+        # if not mcp_servers:
+        #     print("No MCP servers found, initializing default search tools...")
+        #     try:
+        #         config_service.initialize_default_search_tools()
+        #         print("Default search tools initialized successfully")
+        #     except Exception as e:
+        #         print(f"Failed to initialize default search tools: {e}")
         
         # Initialize LangChain services
         await initialize_langchain_services()

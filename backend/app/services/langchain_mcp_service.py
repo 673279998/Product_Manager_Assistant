@@ -98,14 +98,14 @@ class LangChainMCPService:
                 "web_search": MCPToolInfo(
                     name="web_search",
                     description="Search the web for information",
-                    server_name="search",
+                    server_name="mock_search",
                     input_schema={"type": "object", "properties": {"query": {"type": "string"}}},
                     available=True
                 ),
                 "document_reader": MCPToolInfo(
                     name="document_reader",
                     description="Read and extract content from documents",
-                    server_name="document", 
+                    server_name="mock_document", 
                     input_schema={"type": "object", "properties": {"file_path": {"type": "string"}}},
                     available=True
                 )
