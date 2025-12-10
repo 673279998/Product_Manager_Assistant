@@ -6,6 +6,7 @@ from typing import Dict, Any, List, Optional
 import logging
 import asyncio
 import json
+import os
 
 from ..schemas import (
     LLMProviderConfig,
@@ -660,49 +661,105 @@ async def test_mcp_server_connection(request: MCPServerTestRequest):
     测试MCP服务器连接 - LangChain Enhanced
     """
     try:
-        integration_service = get_langchain_integration_service()
-        
-        if not integration_service.initialized:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="LangChain services not initialized"
-            )
-            
-        # Get server info from service
-        mcp_service = integration_service.mcp_service
-        tools = await mcp_service.list_tools()
-        
-        # Count tools for this server
-        server_tool_count = 0
-        server_found = False
-        
-        # Check if server exists in config
+        # Get server configuration
         config_service = get_langchain_config_service()
         mcp_config = config_service.config.get("mcp_servers", {})
         
-        if request.server_name in mcp_config:
-            server_found = True
-        
-        # Count tools
-        for tool_info in tools.values():
-            tool_server = getattr(tool_info, "server_name", None) or \
-                         (tool_info.get("server_name") if isinstance(tool_info, dict) else None)
-            
-            if tool_server == request.server_name:
-                server_tool_count += 1
-                
-        if not server_found and server_tool_count == 0:
-             return MCPServerTestResponse(
+        if request.server_name not in mcp_config:
+            return MCPServerTestResponse(
                 success=False,
                 message=f"Server '{request.server_name}' not found in configuration",
                 tools_count=0
             )
+        
+        server_config = mcp_config[request.server_name]
+        
+        # Check if tools are defined in configuration
+        tools_defined = server_config.get("values", {}).get("tools", [])
+        tools_count_from_config = len(tools_defined)
+        
+        # Check if this is a mock server
+        command = server_config.get("command", "")
+        args = server_config.get("args", [])
+        
+        # For mock servers (like web_search, wikipedia_search, document_analysis)
+        # that use python -c "print('Mock ...')", we can't actually test them
+        if command == "python" and args and len(args) >= 2 and "Mock" in args[1]:
+            message = f"Mock server '{request.server_name}' found (simulated implementation)"
+            if tools_count_from_config == 0:
+                message += " (tools not defined in configuration)"
+            return MCPServerTestResponse(
+                success=True,
+                message=message,
+                tools_count=tools_count_from_config
+            )
+        
+        # For real MCP servers, try to execute the command
+        import subprocess
+        import asyncio
+        
+        # Build command list
+        cmd_list = [command] + args
+        
+        try:
+            # Try to run the command with a timeout
+            process = await asyncio.create_subprocess_exec(
+                *cmd_list,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                env={**os.environ, **server_config.get("env", {})}
+            )
             
-        return MCPServerTestResponse(
-            success=True,
-            message=f"Successfully connected to '{request.server_name}'",
-            tools_count=server_tool_count
-        )
+            # Wait for a short time to see if it starts
+            try:
+                stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=5.0)
+                exit_code = process.returncode
+                
+                if exit_code == 0:
+                    message = f"Server '{request.server_name}' started successfully"
+                    if tools_count_from_config == 0:
+                        message += " (tools not defined in configuration, may be discovered via MCP protocol)"
+                    return MCPServerTestResponse(
+                        success=True,
+                        message=message,
+                        tools_count=tools_count_from_config
+                    )
+                else:
+                    error_msg = stderr.decode('utf-8', errors='ignore') if stderr else stdout.decode('utf-8', errors='ignore')
+                    return MCPServerTestResponse(
+                        success=False,
+                        message=f"Server failed with exit code {exit_code}: {error_msg[:100]}",
+                        tools_count=tools_count_from_config
+                    )
+                    
+            except asyncio.TimeoutError:
+                # Process is still running (which is good for MCP servers)
+                process.terminate()
+                await asyncio.sleep(0.5)
+                if process.returncode is None:
+                    process.kill()
+                
+                message = f"Server '{request.server_name}' started (process is running)"
+                if tools_count_from_config == 0:
+                    message += " (tools not defined in configuration, may be discovered via MCP protocol)"
+                return MCPServerTestResponse(
+                    success=True,
+                    message=message,
+                    tools_count=tools_count_from_config
+                )
+                
+        except FileNotFoundError:
+            return MCPServerTestResponse(
+                success=False,
+                message=f"Command not found: '{command}'",
+                tools_count=tools_count_from_config
+            )
+        except Exception as e:
+            return MCPServerTestResponse(
+                success=False,
+                message=f"Failed to start server: {str(e)}",
+                tools_count=tools_count_from_config
+            )
         
     except Exception as e:
         logger.error(f"Failed to test MCP server {request.server_name}: {e}")

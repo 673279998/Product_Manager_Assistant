@@ -266,11 +266,13 @@ export const SettingsPage: React.FC = () => {
   const handleEditMCPServer = (serverName: string) => {
     const server = mcpServers.find(s => s.server_name === serverName)
     if (server) {
+      // Filter out null values in args
+      const filteredArgs = server.args ? server.args.filter(arg => arg != null) : []
       setEditingMCPServer({
         name: serverName,
         config: {
-          command: server.command,
-          args: server.args,
+          command: server.command || 'python',
+          args: filteredArgs,
           env: {},
           values: {}
         }
@@ -281,16 +283,20 @@ export const SettingsPage: React.FC = () => {
 
   const handleSubmitMCPServer = async (serverName: string, config: MCPServerConfig) => {
     try {
-      // Get current servers
-      const currentServers = mcpServers.reduce((acc, server) => {
-        acc[server.server_name] = {
-          command: server.command,
-          args: server.args,
-          env: {},
-          values: {}
-        }
-        return acc
-      }, {} as Record<string, MCPServerConfig>)
+      // Get current servers (filter out servers with null/empty command)
+      const currentServers = mcpServers
+        .filter(server => server.command != null && server.command.trim() !== '')
+        .reduce((acc, server) => {
+          // Filter out null values in args
+          const filteredArgs = server.args ? server.args.filter(arg => arg != null) : []
+          acc[server.server_name] = {
+            command: server.command!,
+            args: filteredArgs,
+            env: {},
+            values: {}
+          }
+          return acc
+        }, {} as Record<string, MCPServerConfig>)
 
       // Add or update the server
       currentServers[serverName] = config
@@ -313,10 +319,13 @@ export const SettingsPage: React.FC = () => {
       // Get current servers and remove the one being deleted
       const currentServers = mcpServers
         .filter(s => s.server_name !== deletingMCPServer)
+        .filter(server => server.command != null && server.command.trim() !== '')
         .reduce((acc, server) => {
+          // Filter out null values in args
+          const filteredArgs = server.args ? server.args.filter(arg => arg != null) : []
           acc[server.server_name] = {
-            command: server.command,
-            args: server.args,
+            command: server.command!,
+            args: filteredArgs,
             env: {},
             values: {}
           }

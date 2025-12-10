@@ -48,7 +48,7 @@ class LangChainMCPService:
     
     async def initialize_tools(self, server_names: Optional[List[str]] = None) -> Dict[str, MCPToolInfo]:
         """
-        Discover and initialize MCP tools as LangChain tools (simplified version)
+        Discover and initialize MCP tools as LangChain tools
         
         Args:
             server_names: Optional list of server names to filter
@@ -56,31 +56,64 @@ class LangChainMCPService:
         Returns:
             Dictionary of initialized tools
         """
-        # Simplified version - return empty tools for now
-        # In a real implementation, you would connect to actual MCP servers
-        logger.info("MCP tool initialization (simplified)")
+        logger.info("MCP tool initialization")
         
-        # Mock some common tools for demonstration
-        mock_tools = {
-            "web_search": MCPToolInfo(
-                name="web_search",
-                description="Search the web for information",
-                server_name="search",
-                input_schema={"type": "object", "properties": {"query": {"type": "string"}}},
-                available=True
-            ),
-            "document_reader": MCPToolInfo(
-                name="document_reader",
-                description="Read and extract content from documents",
-                server_name="document", 
-                input_schema={"type": "object", "properties": {"file_path": {"type": "string"}}},
-                available=True
-            )
-        }
+        # Clear existing tools
+        self.tools.clear()
         
-        self.tools.update(mock_tools)
-        logger.info(f"Initialized {len(mock_tools)} mock MCP tools")
+        # Try to use MCP client if available
+        if self.mcp_client and hasattr(self.mcp_client, 'connect_all_servers'):
+            try:
+                # Connect to servers
+                await self.mcp_client.connect_all_servers()
+                
+                # Get tools from client
+                if hasattr(self.mcp_client, 'get_tools'):
+                    client_tools = self.mcp_client.get_tools()
+                    for tool_key, tool_info in client_tools.items():
+                        # Create MCPToolInfo from client tool data
+                        tool = MCPToolInfo(
+                            name=tool_info.get("name", tool_key),
+                            description=tool_info.get("description", ""),
+                            server_name=tool_info.get("server_name", "unknown"),
+                            input_schema=tool_info.get("input_schema", {}),
+                            available=True
+                        )
+                        self.tools[tool_key] = tool
+                    
+                    logger.info(f"Loaded {len(client_tools)} tools from MCP client")
+                
+                # Also check for tools in configuration
+                # This would require access to config service
+                # For now, we'll rely on the client
+                
+            except Exception as e:
+                logger.error(f"Failed to initialize tools from MCP client: {e}")
+                # Fall back to mock tools
         
+        # If no tools were loaded, use mock tools as fallback
+        if not self.tools:
+            logger.info("Using mock tools as fallback")
+            mock_tools = {
+                "web_search": MCPToolInfo(
+                    name="web_search",
+                    description="Search the web for information",
+                    server_name="search",
+                    input_schema={"type": "object", "properties": {"query": {"type": "string"}}},
+                    available=True
+                ),
+                "document_reader": MCPToolInfo(
+                    name="document_reader",
+                    description="Read and extract content from documents",
+                    server_name="document", 
+                    input_schema={"type": "object", "properties": {"file_path": {"type": "string"}}},
+                    available=True
+                )
+            }
+            self.tools.update(mock_tools)
+            logger.info(f"Initialized {len(mock_tools)} mock MCP tools")
+        
+        logger.info(f"Total tools initialized: {len(self.tools)}")
         return self.tools
     
     async def list_tools(self) -> Dict[str, MCPToolInfo]:
