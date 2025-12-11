@@ -701,110 +701,64 @@ async def test_mcp_server_connection(request: MCPServerTestRequest):
                 tools_count=tools_count_from_config
             )
         
-        # For real MCP servers, try to execute the command
-        import subprocess
-        import asyncio
-        
-        # Build command list
-        # On Windows, try to add .cmd extension for npx/uvx commands if needed
-        import sys
-        if sys.platform == "win32":
-            # For common Node.js commands, try both .cmd and plain versions
-            if command in ["npx", "uvx"]:
-                # First try with .cmd extension (Windows command script)
-                import shutil
-                cmd_with_ext = f"{command}.cmd"
-                if shutil.which(cmd_with_ext) is not None:
-                    command = cmd_with_ext
-                    logger.info(f"Using Windows command: {command}")
-                elif shutil.which(command) is None:
-                    # Command not found in PATH, provide helpful error
-                    raise FileNotFoundError(
-                        f"Command '{command}' not found. On Windows, ensure Node.js is installed "
-                        f"and added to PATH, or use the full path to {command}.cmd"
-                    )
-        
-        cmd_list = [command] + args
-        
+        # For real MCP servers, try to execute using LangChain MCP service
         try:
-            # Try to run the command with a timeout
-            process = await asyncio.create_subprocess_exec(
-                *cmd_list,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
+            from app.services.langchain_mcp_service import LangChainMCPService, MCPToolInfo
+            
+            # Create a temporary service instance to test this specific configuration
+            service = LangChainMCPService()
+            
+            import os
+            from mcp import ClientSession, StdioServerParameters
+            from mcp.client.stdio import stdio_client
+            
+            # Handle Windows command issues
+            final_command = command
+            if os.name == 'nt':
+                 if command in ['npx', 'uvx', 'npm'] and not command.endswith('.cmd'):
+                     import shutil
+                     cmd_path = shutil.which(f"{command}.cmd")
+                     if cmd_path:
+                         final_command = f"{command}.cmd"
+            
+            logger.info(f"Testing connection to {request.server_name}: {final_command} {args}")
+            
+            server_params = StdioServerParameters(
+                command=final_command,
+                args=args,
                 env={**os.environ, **server_config.get("env", {})}
             )
             
-            # Wait for a short time to see if it starts
-            try:
-                stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=5.0)
-                exit_code = process.returncode
-                
-                if exit_code == 0:
-                    message = f"Server '{request.server_name}' started successfully"
-                    # For real MCP servers, tools are discovered via MCP protocol, not from configuration
-                    if tools_count_from_config > 0:
-                        message += f" ({tools_count_from_config} tools defined in configuration)"
-                    else:
-                        message += " (tools will be discovered via MCP protocol when connected)"
-                    
-                    return MCPServerTestResponse(
-                        success=True,
-                        message=message,
-                        tools_count=tools_count_from_config
-                    )
-                else:
-                    error_msg = stderr.decode('utf-8', errors='ignore') if stderr else stdout.decode('utf-8', errors='ignore')
-                    return MCPServerTestResponse(
-                        success=False,
-                        message=f"Server failed with exit code {exit_code}: {error_msg[:100]}",
-                        tools_count=tools_count_from_config
-                    )
-                    
-            except asyncio.TimeoutError:
-                # Process is still running (which is good for MCP servers)
-                process.terminate()
-                await asyncio.sleep(0.5)
-                if process.returncode is None:
-                    process.kill()
-                
-                message = f"Server '{request.server_name}' started (process is running)"
-                # For real MCP servers, tools are discovered via MCP protocol, not from configuration
-                if tools_count_from_config > 0:
-                    message += f" ({tools_count_from_config} tools defined in configuration)"
-                else:
-                    message += " (tools will be discovered via MCP protocol when connected)"
-                
-                return MCPServerTestResponse(
-                    success=True,
-                    message=message,
-                    tools_count=tools_count_from_config
-                )
-                
-        except FileNotFoundError as e:
-            # Use the exception message which may contain more detailed information
-            error_msg = str(e)
-            if not error_msg or error_msg.startswith("[Errno 2]"):
-                # Default message, provide more helpful info
-                if command in ["npx", "npm", "node"]:
-                    error_msg = f"Command '{command}' not found. Please install Node.js and ensure it's in your PATH."
-                elif command == "uvx":
-                    error_msg = f"Command '{command}' not found. Please install uv (pip install uv) and ensure it's in your PATH."
-                elif command == "python":
-                    error_msg = f"Command '{command}' not found. Python may not be installed or not in PATH."
-                else:
-                    error_msg = f"Command '{command}' not found. Please ensure the command is installed and available in PATH."
+            tools_found = []
             
+            # Try to connect and list tools
+            async with stdio_client(server_params) as (read, write):
+                async with ClientSession(read, write) as session:
+                    await session.initialize()
+                    
+                    # List tools
+                    result = await session.list_tools()
+                    logger.info(f"Test connected to {request.server_name}, found {len(result.tools)} tools")
+                    
+                    for tool in result.tools:
+                        tools_found.append(tool.name)
+            
+            tool_list_str = ", ".join(tools_found[:5])
+            if len(tools_found) > 5:
+                tool_list_str += f", ... (+{len(tools_found)-5} more)"
+                
             return MCPServerTestResponse(
-                success=False,
-                message=error_msg,
-                tools_count=tools_count_from_config
+                success=True,
+                message=f"Successfully connected! Found {len(tools_found)} tools: {tool_list_str}",
+                tools_count=len(tools_found)
             )
+
         except Exception as e:
+            logger.error(f"MCP connection test failed: {e}")
             return MCPServerTestResponse(
                 success=False,
-                message=f"Failed to start server: {str(e)}",
-                tools_count=tools_count_from_config
+                message=f"Connection failed: {str(e)}",
+                tools_count=0
             )
         
     except Exception as e:

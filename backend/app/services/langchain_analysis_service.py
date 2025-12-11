@@ -19,8 +19,13 @@ LLMChain = None
 RunnableParallel = None
 RunnablePassthrough = None
 
-# Agent-related imports (disabled for now)
-create_openai_functions_agent = None
+# Agent-related imports
+try:
+    from langchain.agents import AgentExecutor, create_openai_functions_agent
+except ImportError:
+    AgentExecutor = None
+    create_openai_functions_agent = None
+
 create_stuff_documents_chain = None
 load_summarize_chain = None
 
@@ -585,7 +590,9 @@ class LangChainAnalysisService:
         """Get system prompt for market trends analysis"""
         return """
         你是一位资深的食品行业市场分析师。
-        基于提供的搜索结果，进行全面的市场趋势分析。
+        基于提供的搜索结果（其中可能包含来自MCP工具的实时数据），进行全面的市场趋势分析。
+        
+        如果搜索结果中包含来自MCP（Model Context Protocol）工具的数据，请特别关注，因为这些数据通常是实时且针对性强的。
         
         你的分析应该基于数据、客观且具有可操作性。
         重点关注识别当前趋势、机会和潜在风险。

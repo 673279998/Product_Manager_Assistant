@@ -196,6 +196,65 @@ class LangChainMCPService:
             for tool in self.search_tools.values()
         ]
 
+    def create_langchain_tools_list(self) -> List[BaseTool]:
+        """
+        Create a list of LangChain-compatible tools from MCP tools
+        """
+        langchain_tools = []
+        
+        for tool_key, tool_info in self.tools.items():
+            # Create a dynamic tool class
+            
+            async def _tool_func(
+                query: Optional[str] = None, 
+                **kwargs
+            ) -> str:
+                # Merge query into kwargs if provided
+                if query:
+                    # Try to map query to the first string argument if not explicitly provided
+                    props = tool_info.input_schema.get("properties", {})
+                    if "query" in props:
+                        kwargs["query"] = query
+                    elif "q" in props:
+                        kwargs["q"] = query
+                    elif "text" in props:
+                        kwargs["text"] = query
+                    elif "topic" in props:
+                        kwargs["topic"] = query
+                    else:
+                         # Fallback to first string arg
+                         for prop_name, prop_def in props.items():
+                             if prop_def.get("type") == "string":
+                                 if prop_name not in kwargs:
+                                     kwargs[prop_name] = query
+                                 break
+                
+                try:
+                    result = await self.call_tool(tool_info.server_name, tool_info.name, **kwargs)
+                    if result["success"]:
+                        return result["result"]
+                    else:
+                        return f"Error: {result.get('error', 'Unknown error')}"
+                except Exception as e:
+                    return f"Exception: {str(e)}"
+
+            # Create tool
+            # Note: We need to define args_schema dynamically based on input_schema
+            # For simplicity now, we'll just use the description
+            
+            tool = BaseTool(
+                name=f"{tool_info.server_name}_{tool_info.name}",
+                description=f"{tool_info.description} (Server: {tool_info.server_name})",
+                func=None,
+                coroutine=_tool_func
+            )
+            # Monkey patch _run to avoid NotImplementedError if called synchronously
+            tool._run = lambda *args, **kwargs: "This tool is async only"
+            
+            langchain_tools.append(tool)
+            
+        return langchain_tools
+
     async def call_tool(
         self, 
         server_name: str, 
@@ -292,22 +351,44 @@ class LangChainMCPService:
                     args["query"] = query
                 elif "keyword" in props:
                     args["keyword"] = query
+                elif "q" in props:
+                    args["q"] = query
+                elif "text" in props:
+                    args["text"] = query
+                elif "topic" in props:
+                    args["topic"] = query
                 else:
-                    # If tool requires args but we can't map query, skip it unless parameters are optional
+                    # If tool requires args but we can't map query, check if there's a single required string arg
                     required = tool.input_schema.get("required", [])
-                    if required:
+                    if required and len(required) == 1:
+                         # Use the single required argument
+                         args[required[0]] = query
+                    elif not required:
+                        # No required args, but maybe optional ones we can use?
+                        # Try to find a string argument
+                        for prop_name, prop_def in props.items():
+                            if prop_def.get("type") == "string":
+                                args[prop_name] = query
+                                break
+                    else:
                          # Skip if we can't satisfy required args
-                         # For now, let's just skip complex tools
+                         logger.warning(f"Skipping tool {tool.name} for search: Cannot map query to arguments {list(props.keys())}, required: {required}")
                          continue
                 
-                logger.info(f"Invoking tool {tool.name}...")
+                logger.info(f"Invoking tool {tool.name} with args {args}...")
                 response = await self.call_tool(tool.server_name, tool.name, **args)
                 
                 if response["success"]:
+                    # Check if result is empty or error-like
+                    result_text = response["result"]
+                    if not result_text or "error" in result_text.lower() and len(result_text) < 100:
+                        logger.warning(f"Tool {tool.name} returned empty or error result: {result_text}")
+                        continue
+                        
                     results.append({
                         "title": f"{tool.description or tool.name}",
                         "url": f"mcp://{tool.server_name}/{tool.name}",
-                        "snippet": response["result"][:1000] if len(response["result"]) > 1000 else response["result"],
+                        "snippet": result_text[:1000] if len(result_text) > 1000 else result_text,
                         "source": f"MCP: {tool.server_name}"
                     })
                     count += 1
