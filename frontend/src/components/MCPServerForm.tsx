@@ -102,7 +102,7 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
           value={serverName}
           onChange={(e) => setServerName(e.target.value)}
           error={errors.serverName}
-          placeholder="例如: brave-search, searxng-simple-mcp"
+          placeholder="例如: example-mcp-server, my-search-tool"
           disabled={mode === 'edit'}
           helperText={mode === 'edit' ? '服务器名称不可修改' : ''}
         />
@@ -136,7 +136,7 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
               ${errors.args ? 'border-red-500' : 'border-gray-300'}
             `}
             rows={3}
-            placeholder="例如: --from iflow-mcp_searxng-simple-mcp searxng-simple-mcp"
+            placeholder="例如: --from iflow-mcp_example-mcp-server example-mcp-server"
           />
           {errors.args && (
             <p className="mt-1 text-sm text-red-600">{errors.args}</p>
@@ -191,10 +191,10 @@ export const MCPServerForm: React.FC<MCPServerFormProps> = ({
           <h4 className="text-sm font-medium text-blue-900 mb-2">配置示例</h4>
           <div className="space-y-2 text-xs text-blue-800">
             <div>
-              <p className="font-medium">SearXNG搜索 (无需API密钥):</p>
+              <p className="font-medium">示例搜索工具 (无需API密钥):</p>
               <p className="font-mono bg-white p-2 rounded mt-1">
                 命令: uvx<br />
-                参数: --from iflow-mcp_searxng-simple-mcp searxng-simple-mcp
+                参数: --from iflow-mcp_example-mcp-server example-mcp-server
               </p>
             </div>
             <div>

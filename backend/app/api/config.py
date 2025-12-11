@@ -739,8 +739,12 @@ async def test_mcp_server_connection(request: MCPServerTestRequest):
                 
                 if exit_code == 0:
                     message = f"Server '{request.server_name}' started successfully"
-                    if tools_count_from_config == 0:
-                        message += " (tools not defined in configuration, may be discovered via MCP protocol)"
+                    # For real MCP servers, tools are discovered via MCP protocol, not from configuration
+                    if tools_count_from_config > 0:
+                        message += f" ({tools_count_from_config} tools defined in configuration)"
+                    else:
+                        message += " (tools will be discovered via MCP protocol when connected)"
+                    
                     return MCPServerTestResponse(
                         success=True,
                         message=message,
@@ -762,8 +766,12 @@ async def test_mcp_server_connection(request: MCPServerTestRequest):
                     process.kill()
                 
                 message = f"Server '{request.server_name}' started (process is running)"
-                if tools_count_from_config == 0:
-                    message += " (tools not defined in configuration, may be discovered via MCP protocol)"
+                # For real MCP servers, tools are discovered via MCP protocol, not from configuration
+                if tools_count_from_config > 0:
+                    message += f" ({tools_count_from_config} tools defined in configuration)"
+                else:
+                    message += " (tools will be discovered via MCP protocol when connected)"
+                
                 return MCPServerTestResponse(
                     success=True,
                     message=message,

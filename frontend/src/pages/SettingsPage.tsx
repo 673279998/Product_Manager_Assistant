@@ -852,7 +852,7 @@ export const SettingsPage: React.FC = () => {
                       关于传统搜索API
                     </h3>
                     <div className="mt-2 text-sm text-blue-700">
-                      <p>传统搜索API需要付费订阅。推荐使用免费的MCP搜索工具（如SearXNG）。</p>
+                      <p>传统搜索API需要付费订阅。推荐使用免费的MCP搜索工具。</p>
                       <ul className="list-disc list-inside mt-2 space-y-1">
                         <li>SerpAPI: <a href="https://serpapi.com/" target="_blank" rel="noopener noreferrer" className="underline">获取API密钥</a></li>
                         <li>Tavily: <a href="https://tavily.com/" target="_blank" rel="noopener noreferrer" className="underline">获取API密钥</a></li>
