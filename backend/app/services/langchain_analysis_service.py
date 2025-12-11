@@ -247,10 +247,11 @@ class LangChainAnalysisService:
         search_provider: str = "auto",
         num_results: int = 10,
         mcp_servers: Optional[List[str]] = None,
-        use_structured_output: bool = True
+        use_structured_output: bool = True,
+        use_agent: bool = False
     ) -> Dict[str, Any]:
         """
-        Advanced market trends analysis using LangChain chains
+        Advanced market trends analysis using LangChain chains or Agents
         
         Args:
             query: Market trend query
@@ -261,11 +262,27 @@ class LangChainAnalysisService:
             num_results: Number of search results
             mcp_servers: Optional MCP servers
             use_structured_output: Whether to use structured output
+            use_agent: Whether to use autonomous agent analysis
             
         Returns:
             Enhanced analysis result
         """
         logger.info(f"Starting LangChain market trends analysis for: {query}")
+        
+        # Force agent mode if search provider is MCP, as requested by user
+        if search_provider == "mcp":
+            use_agent = True
+            logger.info("MCP search provider selected, switching to Agent mode automatically")
+            
+        if use_agent:
+            return await self._analyze_market_trends_with_agent(
+                query=query,
+                llm_provider=llm_provider,
+                project_id=project_id,
+                db=db,
+                search_provider=search_provider,
+                num_results=num_results
+            )
         
         try:
             # Step 1: Enhanced search
@@ -357,6 +374,93 @@ class LangChainAnalysisService:
             logger.error(f"LangChain market trends analysis failed: {e}")
             raise LangChainLLMException(f"Market trends analysis failed: {str(e)}")
     
+    async def _analyze_market_trends_with_agent(
+        self,
+        query: str,
+        llm_provider: str,
+        project_id: Optional[str],
+        db: Optional[Session],
+        search_provider: str,
+        num_results: int
+    ) -> Dict[str, Any]:
+        """Analyze market trends using autonomous agent"""
+        # Create analysis agent
+        if not self.analysis_agent:
+            await self._create_analysis_agent(llm_provider)
+        
+        # Prepare agent prompt
+        agent_prompt = f"""
+        请为主题"{query}"进行全面的市场趋势分析。
+        
+        你需要利用可用的工具（特别是MCP工具）来搜集实时数据和信息。
+        
+        分析报告应包含以下结构：
+        1. 市场概况总结：市场的当前状态和规模。
+        2. 关键趋势：列出3-5个主要趋势，每个趋势包括名称、描述和影响。
+        3. 市场机会：列出潜在的增长机会。
+        4. 潜在风险：列出可能面临的挑战和风险。
+        
+        请确保分析基于事实和数据。如果使用搜索工具，请引用来源。
+        """
+        
+        try:
+            # Execute agent
+            agent_result = await self.analysis_agent.ainvoke({"input": agent_prompt})
+            
+            logger.info(f"Agent market trends analysis completed for {query}")
+            logger.debug(f"Agent Result: {json.dumps(agent_result, ensure_ascii=False, default=str)}")
+            
+            # Extract output and steps
+            output_text = agent_result.get("output", "")
+            intermediate_steps = agent_result.get("intermediate_steps", [])
+            
+            # Try to structure the output using the LLM again or parsing
+            # For now, we'll create a basic structure from the text
+            # In a full implementation, we might ask the agent to output JSON directly or use a structured output parser
+            
+            # Basic fallback structure
+            analysis_dict = {
+                "summary": output_text[:200] + "...",
+                "key_trends": [{"name": "Trend Analysis", "description": output_text, "impact": "High"}],
+                "opportunities": [],
+                "risks": []
+            }
+            
+            # Try to parse structure if the agent followed instructions well or used a structured tool
+            # For now, we'll use the text as the main analysis content
+            # You might want to use another LLM call to structure this text into MarketTrendsAnalysis model
+            
+            enhanced_result = {
+                "id": None,
+                "type": "market_trends_agent",
+                "query": query,
+                "search_results": [], # Agent handles search internally, or we can extract from intermediate_steps
+                "analysis": analysis_dict,
+                "raw_output": output_text,
+                "chain_used": "market_trends_autonomous_agent",
+                "provider": llm_provider,
+                "created_at": datetime.utcnow().isoformat()
+            }
+            
+            # Save to database if session provided
+            if db:
+                analysis_record = self._save_analysis_to_db(
+                    db=db,
+                    project_id=project_id,
+                    analysis_type="market_trends_agent",
+                    query=query,
+                    llm_provider=llm_provider,
+                    search_results=[],
+                    analysis_result=enhanced_result["analysis"]
+                )
+                enhanced_result["id"] = analysis_record.id
+            
+            return enhanced_result
+
+        except Exception as e:
+            logger.error(f"Agent market trends analysis failed: {e}")
+            raise LangChainLLMException(f"Agent analysis failed: {str(e)}")
+
     async def analyze_competitor_advanced(
         self,
         competitor_name: str,

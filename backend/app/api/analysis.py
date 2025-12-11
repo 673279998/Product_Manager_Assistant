@@ -161,7 +161,7 @@ async def analyze_market_trends(
         # Convert to response format - result is already a dict from langchain service
         response_type = result.get("type", "market_trends")
         # Normalize type for frontend
-        if response_type == "market_trends_langchain":
+        if response_type in ["market_trends_langchain", "market_trends_agent"]:
             response_type = "market_trends"
             
         return AnalysisResponse(

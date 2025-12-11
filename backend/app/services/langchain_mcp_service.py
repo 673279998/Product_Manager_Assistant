@@ -240,11 +240,23 @@ class LangChainMCPService:
 
             # Create tool
             # Note: We need to define args_schema dynamically based on input_schema
-            # For simplicity now, we'll just use the description
+            # For simplicity now, we'll just use the description with parameter info
+            
+            param_desc = []
+            props = tool_info.input_schema.get("properties", {})
+            required = tool_info.input_schema.get("required", [])
+            
+            for prop_name, prop_def in props.items():
+                req_mark = "*" if prop_name in required else ""
+                p_desc = prop_def.get('description', '')
+                p_type = prop_def.get('type', 'string')
+                param_desc.append(f"{prop_name}{req_mark} ({p_type}): {p_desc}")
+            
+            full_desc = f"{tool_info.description} (Server: {tool_info.server_name}). Parameters: {'; '.join(param_desc)}"
             
             tool = BaseTool(
                 name=f"{tool_info.server_name}_{tool_info.name}",
-                description=f"{tool_info.description} (Server: {tool_info.server_name})",
+                description=full_desc[:1024], # Limit description length
                 func=None,
                 coroutine=_tool_func
             )
