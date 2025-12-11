@@ -340,7 +340,8 @@ class ConfigService:
 
             config = self.get_config()
 
-            return config.get("mcpServers", {})
+            # Try both camelCase (legacy/frontend) and snake_case (stored in file)
+            return config.get("mcpServers", config.get("mcp_servers", {}))
 
         except Exception as e:
 

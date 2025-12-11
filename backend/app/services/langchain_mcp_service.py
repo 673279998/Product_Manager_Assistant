@@ -1,18 +1,32 @@
 """
-LangChain-based MCP Service (Simplified for LangChain 1.1.0+)
-Integration of MCP tools with LangChain framework
+LangChain-based MCP Service (Real Implementation)
+Integration of MCP tools with LangChain framework using official mcp SDK
 """
 from typing import Dict, Any, List, Optional, Union
 import asyncio
 import logging
 from dataclasses import dataclass
+from contextlib import AsyncExitStack
+import os
+import json
 
-# LangChain imports (using 1.1.0+ compatible imports)
+# LangChain imports
 from langchain_core.tools import BaseTool, tool
 from langchain_core.callbacks import AsyncCallbackHandler
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
-# Simple MCP interface
+# MCP SDK imports
+try:
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    MCP_AVAILABLE = True
+except ImportError:
+    MCP_AVAILABLE = False
+    
+# Import Config Service
+from .config_service import get_config_service
+
+# Define exceptions
 class MCPException(Exception):
     """MCP-related exceptions"""
     pass
@@ -30,159 +44,144 @@ class MCPToolInfo:
 
 class LangChainMCPService:
     """
-    Simplified LangChain MCP service for LangChain 1.1.0+
+    LangChain MCP service using official MCP SDK
     """
     
     def __init__(self, mcp_client: Optional[Any] = None):
         """
         Initialize LangChain MCP service
-        
-        Args:
-            mcp_client: Optional existing MCP client instance (not used in simplified version)
         """
-        self.mcp_client = mcp_client
         self.tools: Dict[str, MCPToolInfo] = {}
         self.search_tools: Dict[str, MCPToolInfo] = {}
+        self.exit_stack = AsyncExitStack()
+        self.sessions: Dict[str, ClientSession] = {}
+        self.initialized = False
         
-        logger.info("Initialized simplified LangChain MCP service")
+        if not MCP_AVAILABLE:
+            logger.warning("MCP library not found. MCP features will be disabled.")
+            
+        logger.info("Initialized LangChain MCP service")
     
     async def initialize_tools(self, server_names: Optional[List[str]] = None) -> Dict[str, MCPToolInfo]:
         """
-        Discover and initialize MCP tools as LangChain tools
-        
-        Args:
-            server_names: Optional list of server names to filter
-            
-        Returns:
-            Dictionary of initialized tools
+        Discover and initialize MCP tools from configured servers
         """
-        logger.info("MCP tool initialization")
+        logger.info("MCP tool initialization started")
         
-        # Clear existing tools
+        if not MCP_AVAILABLE:
+            logger.error("MCP library not installed")
+            return {}
+
+        # Close existing sessions if re-initializing
+        if self.initialized:
+            await self.cleanup()
+            
+        self.exit_stack = AsyncExitStack()
         self.tools.clear()
+        self.search_tools.clear()
         
-        # Try to use MCP client if available
-        if self.mcp_client and hasattr(self.mcp_client, 'connect_all_servers'):
+        # Get configuration
+        config_service = get_config_service()
+        mcp_servers = config_service.get_mcp_servers()
+        
+        if not mcp_servers:
+            logger.info("No MCP servers configured")
+            return {}
+            
+        for name, config in mcp_servers.items():
+            # Filter by server_names if provided
+            if server_names and name not in server_names:
+                continue
+                
+            if not config.get("enabled", True):
+                continue
+                
             try:
-                # Connect to servers
-                await self.mcp_client.connect_all_servers()
+                command = config.get("command")
+                args = config.get("args", [])
+                env = config.get("env", {})
                 
-                # Get tools from client
-                if hasattr(self.mcp_client, 'get_tools'):
-                    client_tools = self.mcp_client.get_tools()
-                    for tool_key, tool_info in client_tools.items():
-                        # Create MCPToolInfo from client tool data
-                        tool = MCPToolInfo(
-                            name=tool_info.get("name", tool_key),
-                            description=tool_info.get("description", ""),
-                            server_name=tool_info.get("server_name", "unknown"),
-                            input_schema=tool_info.get("input_schema", {}),
-                            available=True
-                        )
-                        self.tools[tool_key] = tool
-                    
-                    logger.info(f"Loaded {len(client_tools)} tools from MCP client")
+                # Handle Windows command issues
+                if os.name == 'nt' and command == 'npx' and not command.endswith('.cmd'):
+                     command = 'npx.cmd'
                 
-                # Also check for tools in configuration
-                # This would require access to config service
-                # For now, we'll rely on the client
+                logger.info(f"Connecting to MCP server {name}: {command} {args}")
                 
-            except Exception as e:
-                logger.error(f"Failed to initialize tools from MCP client: {e}")
-                # Fall back to mock tools
-        
-        # If no tools were loaded, use mock tools as fallback
-        if not self.tools:
-            logger.info("Using mock tools as fallback")
-            mock_tools = {
-                "web_search": MCPToolInfo(
-                    name="web_search",
-                    description="Search the web for information",
-                    server_name="mock_search",
-                    input_schema={"type": "object", "properties": {"query": {"type": "string"}}},
-                    available=True
-                ),
-                "document_reader": MCPToolInfo(
-                    name="document_reader",
-                    description="Read and extract content from documents",
-                    server_name="mock_document", 
-                    input_schema={"type": "object", "properties": {"file_path": {"type": "string"}}},
-                    available=True
+                server_params = StdioServerParameters(
+                    command=command,
+                    args=args,
+                    env={**os.environ, **env} if env else None
                 )
-            }
-            self.tools.update(mock_tools)
-            logger.info(f"Initialized {len(mock_tools)} mock MCP tools")
+                
+                # Enter contexts
+                read, write = await self.exit_stack.enter_async_context(stdio_client(server_params))
+                session = await self.exit_stack.enter_async_context(ClientSession(read, write))
+                
+                await session.initialize()
+                self.sessions[name] = session
+                
+                # List tools
+                result = await session.list_tools()
+                logger.info(f"Connected to {name}, found {len(result.tools)} tools")
+                
+                for tool in result.tools:
+                    tool_key = f"{name}.{tool.name}"
+                    
+                    # Store tool info
+                    tool_info = MCPToolInfo(
+                        name=tool.name,
+                        description=tool.description or "",
+                        server_name=name,
+                        input_schema=tool.inputSchema,
+                        available=True
+                    )
+                    self.tools[tool_key] = tool_info
+                    
+                    # Categorize as search tool if applicable
+                    # Broaden search criteria
+                    name_lower = tool.name.lower()
+                    desc_lower = (tool.description or "").lower()
+                    if any(k in name_lower for k in ["search", "trend", "get", "fetch", "news", "rank"]) or \
+                       any(k in desc_lower for k in ["search", "trend", "get", "fetch", "news", "rank"]):
+                        self.search_tools[tool_key] = tool_info
+                        
+            except Exception as e:
+                logger.error(f"Failed to connect to MCP server {name}: {e}")
         
-        logger.info(f"Total tools initialized: {len(self.tools)}")
+        self.initialized = True
+        logger.info(f"Total MCP tools initialized: {len(self.tools)}")
         return self.tools
     
+    async def cleanup(self):
+        """Clean up resources"""
+        logger.info("Cleaning up MCP sessions")
+        await self.exit_stack.aclose()
+        self.sessions.clear()
+        self.tools.clear()
+        self.search_tools.clear()
+        self.initialized = False
+
     async def list_tools(self) -> Dict[str, MCPToolInfo]:
-        """
-        List all available MCP tools
-        
-        Returns:
-            Dictionary of available tools
-        """
+        if not self.initialized:
+            await self.initialize_tools()
         return self.tools.copy()
     
     async def get_search_tools(self) -> Dict[str, MCPToolInfo]:
-        """
-        Get only search-related MCP tools
+        if not self.initialized:
+            await self.initialize_tools()
+        return self.search_tools.copy()
         
-        Returns:
-            Dictionary of search tools
-        """
-        search_tools = {}
-        for name, tool_info in self.tools.items():
-            if "search" in name.lower() or "search" in tool_info.description.lower():
-                search_tools[name] = tool_info
-        
-        self.search_tools = search_tools
-        return search_tools
-    
     def get_search_tools_info(self) -> List[Dict[str, Any]]:
-        """
-        Get search tools information for status reporting
-        
-        Returns:
-            List of search tool information dictionaries
-        """
-        search_tools = []
-        for name, tool_info in self.search_tools.items():
-            search_tools.append({
-                "name": tool_info.name,
-                "description": tool_info.description,
-                "server_name": tool_info.server_name,
-                "available": tool_info.available
-            })
-        return search_tools
-    
-    def _create_langchain_tool(self, tool_data: Dict[str, Any], server_name: str) -> BaseTool:
-        """
-        Create a LangChain tool from MCP tool data (simplified version)
-        
-        Args:
-            tool_data: MCP tool data
-            server_name: Name of the MCP server
-            
-        Returns:
-            LangChain BaseTool instance
-        """
-        tool_name = tool_data["name"]
-        tool_description = tool_data.get("description", "")
-        
-        @tool(name=tool_name, description=tool_description)
-        async def langchain_tool_func(**kwargs) -> str:
-            """
-            Simplified tool implementation
-            """
-            # In a real implementation, this would call the actual MCP tool
-            result = f"Mock result for {tool_name} with args {kwargs}"
-            logger.info(f"Called mock MCP tool {tool_name} with args: {kwargs}")
-            return result
-        
-        return langchain_tool_func
-    
+        return [
+            {
+                "name": tool.name,
+                "description": tool.description,
+                "server_name": tool.server_name,
+                "available": tool.available
+            }
+            for tool in self.search_tools.values()
+        ]
+
     async def call_tool(
         self, 
         server_name: str, 
@@ -190,44 +189,36 @@ class LangChainMCPService:
         **kwargs
     ) -> Dict[str, Any]:
         """
-        Call an MCP tool (simplified version)
-        
-        Args:
-            server_name: Name of the MCP server
-            tool_name: Name of the tool
-            **kwargs: Tool arguments
-            
-        Returns:
-            Tool execution result
+        Call an MCP tool
         """
-        # Try both qualified and simple names
-        tool_key = f"{server_name}.{tool_name}"
-        simple_key = tool_name
-        
-        target_tool = None
-        if tool_key in self.tools:
-            target_tool = self.tools[tool_key]
-        elif simple_key in self.tools:
-            target_tool = self.tools[simple_key]
-        else:
-            raise MCPException(f"Tool {tool_name} not found on server {server_name}")
-        
-        if not target_tool.available:
-            raise MCPException(f"Tool {tool_name} is not available")
-        
-        try:
-            # Mock implementation
-            logger.info(f"Mock calling MCP tool {tool_name} from {server_name}")
+        if not self.initialized:
+            await self.initialize_tools()
             
-            result = {
+        session = self.sessions.get(server_name)
+        if not session:
+            raise MCPException(f"Server {server_name} not connected")
+            
+        try:
+            logger.info(f"Calling MCP tool {tool_name} on {server_name} with args: {kwargs}")
+            result = await session.call_tool(tool_name, arguments=kwargs)
+            
+            # The result from MCP SDK call_tool is a CallToolResult
+            # We need to extract content
+            content = []
+            if hasattr(result, 'content'):
+                for item in result.content:
+                    if hasattr(item, 'text'):
+                        content.append(item.text)
+                    else:
+                        content.append(str(item))
+            
+            return {
                 "success": True,
-                "result": f"Mock result from {tool_name}",
+                "result": "\n".join(content),
                 "server": server_name,
                 "tool": tool_name,
                 "args": kwargs
             }
-            
-            return result
             
         except Exception as e:
             logger.error(f"Failed to call MCP tool {tool_name}: {e}")
@@ -237,93 +228,85 @@ class LangChainMCPService:
         self,
         query: str,
         max_results: int = 10,
+        mcp_servers: Optional[List[str]] = None,
         **kwargs
     ) -> List[Dict[str, Any]]:
         """
         Search using MCP search tools
-        
-        Args:
-            query: Search query
-            max_results: Maximum number of results
-            
-        Returns:
-            List of search results
         """
         results = []
         
-        # Ensure tools are initialized
-        if not self.tools:
+        if not self.initialized:
             await self.initialize_tools()
             
-        # Check if we have any search tools
-        if not self.search_tools:
-            await self.get_search_tools()
+        # Determine which tools to use
+        tools_to_use = []
+        for key, tool in self.search_tools.items():
+            if mcp_servers and tool.server_name not in mcp_servers:
+                continue
+            tools_to_use.append(tool)
             
-        # In this simplified version, we return mock results
-        # In a real version, we would iterate through self.search_tools and call them
-        
-        logger.info(f"Executing MCP search for: {query}")
-        
-        # Create mock results
-        for i in range(min(max_results, 3)):
-            results.append({
-                "title": f"MCP Result {i+1} for: {query}",
-                "url": f"https://example.com/mcp/result/{i+1}",
-                "snippet": f"This is a simulated search result from the MCP service for query '{query}'. In a full implementation, this would come from a connected MCP server.",
-                "source": "mcp"
-            })
+        if not tools_to_use:
+            logger.warning("No MCP search tools available")
+            return []
             
+        logger.info(f"Executing MCP search for: {query} with {len(tools_to_use)} tools")
+        
+        # For trends-hub specifically, we might want to call specific tools based on query
+        # But for generic search, we'll try to use relevant tools
+        
+        # Limit the number of tools to call to avoid timeout
+        # Prioritize tools that seem relevant to the query
+        
+        count = 0
+        for tool in tools_to_use:
+            if count >= 5: # Limit to 5 tools max
+                break
+                
+            try:
+                # Prepare arguments
+                args = {}
+                props = tool.input_schema.get("properties", {})
+                
+                # Check if tool takes any arguments. If not, we can call it directly (e.g. get-trending)
+                # If it takes arguments, we need to map the query
+                
+                if not props:
+                    # No args needed
+                    pass
+                elif "query" in props:
+                    args["query"] = query
+                elif "keyword" in props:
+                    args["keyword"] = query
+                else:
+                    # If tool requires args but we can't map query, skip it unless parameters are optional
+                    required = tool.input_schema.get("required", [])
+                    if required:
+                         # Skip if we can't satisfy required args
+                         # For now, let's just skip complex tools
+                         continue
+                
+                logger.info(f"Invoking tool {tool.name}...")
+                response = await self.call_tool(tool.server_name, tool.name, **args)
+                
+                if response["success"]:
+                    results.append({
+                        "title": f"{tool.description or tool.name}",
+                        "url": f"mcp://{tool.server_name}/{tool.name}",
+                        "snippet": response["result"][:1000] if len(response["result"]) > 1000 else response["result"],
+                        "source": f"MCP: {tool.server_name}"
+                    })
+                    count += 1
+            except Exception as e:
+                logger.error(f"Error searching with tool {tool.name}: {e}")
+                
         return results
-    
-    def create_agent_chain(
-        self, 
-        llm: Any, 
-        tools: List[BaseTool], 
-        system_prompt: str = "你是一个有用的助手。"
-    ) -> Any:
-        """
-        Create an agent chain with MCP tools (simplified version)
-        
-        Args:
-            llm: LangChain language model
-            tools: List of LangChain tools
-            system_prompt: System prompt for the agent
-            
-        Returns:
-            Agent chain or None if not available
-        """
-        # Simplified version - just return the tools for now
-        # In a full implementation, you would create a proper agent chain
-        logger.info("Creating simplified agent chain")
-        return {
-            "tools": tools,
-            "system_prompt": system_prompt,
-            "type": "simplified_agent"
-        }
 
+# Singleton instance
+_mcp_service: Optional[LangChainMCPService] = None
 
-# Global MCP service instance
-_langchain_mcp_service: Optional[LangChainMCPService] = None
-
-def get_langchain_mcp_service(mcp_client: Optional[Any] = None) -> LangChainMCPService:
-    """
-    Get or create global LangChain MCP service instance
-    
-    Args:
-        mcp_client: Optional MCP client instance
-        
-    Returns:
-        LangChainMCPService instance
-    """
-    global _langchain_mcp_service
-    
-    if _langchain_mcp_service is None or mcp_client is not None:
-        _langchain_mcp_service = LangChainMCPService(mcp_client)
-    
-    return _langchain_mcp_service
-
-
-def clear_mcp_service():
-    """Clear the global MCP service instance"""
-    global _langchain_mcp_service
-    _langchain_mcp_service = None
+def get_langchain_mcp_service() -> LangChainMCPService:
+    global _mcp_service
+    if _mcp_service is None:
+        _mcp_service = LangChainMCPService()
+    return _mcp_service

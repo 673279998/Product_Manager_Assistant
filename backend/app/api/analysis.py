@@ -159,9 +159,14 @@ async def analyze_market_trends(
         )
         
         # Convert to response format - result is already a dict from langchain service
+        response_type = result.get("type", "market_trends")
+        # Normalize type for frontend
+        if response_type == "market_trends_langchain":
+            response_type = "market_trends"
+            
         return AnalysisResponse(
             id=result.get("id"),
-            type=result.get("type", "market_trends"),
+            type=response_type,
             query=result.get("query", request.query),
             search_results=result.get("search_results", []),
             analysis=result.get("analysis", {}),
@@ -220,9 +225,14 @@ async def analyze_competitors(
         )
         
         # Convert to response format - result is already a dict from langchain service
+        response_type = result.get("type", "competitor_analysis")
+        # Normalize type for frontend
+        if response_type in ["competitor_analysis_langchain", "competitor_analysis"]:
+            response_type = "competitor"
+            
         return AnalysisResponse(
             id=result.get("id"),
-            type=result.get("type", "competitor_analysis"),
+            type=response_type,
             query=result.get("query", request.competitor_name),
             search_results=result.get("search_results", []),
             analysis=result.get("analysis", {}),
@@ -282,9 +292,14 @@ async def analyze_consumer_insights(
         )
         
         # Convert to response format - result is already a dict from langchain service
+        response_type = result.get("type", "consumer_insights")
+        # Normalize type for frontend
+        if response_type == "consumer_insights_langchain":
+            response_type = "consumer_insights"
+            
         return AnalysisResponse(
             id=result.get("id"),
-            type=result.get("type", "consumer_insights"),
+            type=response_type,
             query=result.get("query", request.target_audience),
             search_results=result.get("search_results", []),
             analysis=result.get("analysis", {}),
@@ -344,9 +359,14 @@ async def analyze_ingredients(
         )
         
         # Convert to response format - result is already a dict from langchain service
+        response_type = result.get("type", "ingredient_analysis")
+        # Normalize type for frontend
+        if response_type in ["ingredient_analysis_langchain", "ingredient_analysis"]:
+            response_type = "ingredient"
+            
         return AnalysisResponse(
             id=result.get("id"),
-            type=result.get("type", "ingredient_analysis"),
+            type=response_type,
             query=result.get("query", request.ingredient_name),
             search_results=result.get("search_results", []),
             analysis=result.get("analysis", {}),
