@@ -1,10 +1,14 @@
 /**
  * Consumer Insights Analysis Form Component
  */
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Input } from '../Input'
 import { Button } from '../Button'
+import { MCPServerSelector } from './MCPServerSelector'
+import { getMCPServers } from '../../services/configService'
+import { shouldLogError } from '../../utils/errorHandler'
 import type { ConsumerInsightsRequest } from '../../types/analysis'
+import type { MCPServer } from '../../types/config'
 
 interface ConsumerInsightsFormProps {
   onSubmit: (request: ConsumerInsightsRequest) => void
@@ -22,6 +26,30 @@ export const ConsumerInsightsForm: React.FC<ConsumerInsightsFormProps> = ({
   const [targetAudience, setTargetAudience] = useState('')
   const [selectedProvider, setSelectedProvider] = useState(llmProviders[0]?.name || '')
   const [searchProvider, setSearchProvider] = useState('auto')
+  const [mcpServers, setMcpServers] = useState<MCPServer[]>([])
+  const [selectedMcpServers, setSelectedMcpServers] = useState<string[]>([])
+
+  useEffect(() => {
+    // Only load MCP servers if not cancelled
+    const controller = new AbortController()
+    loadMCPServers()
+    
+    return () => {
+      controller.abort()
+    }
+  }, [])
+
+  const loadMCPServers = async () => {
+    try {
+      const response = await getMCPServers()
+      setMcpServers(response.servers)
+    } catch (err: any) {
+      // Don't log cancelled requests
+      if (shouldLogError(err)) {
+        console.error('Failed to load MCP servers:', err)
+      }
+    }
+  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -32,7 +60,8 @@ export const ConsumerInsightsForm: React.FC<ConsumerInsightsFormProps> = ({
       llm_provider: selectedProvider,
       project_id: projectId,
       search_provider: searchProvider,
-      num_results: 10
+      num_results: 10,
+      mcp_servers: selectedMcpServers.length > 0 ? selectedMcpServers : undefined
     })
   }
 
@@ -96,6 +125,14 @@ export const ConsumerInsightsForm: React.FC<ConsumerInsightsFormProps> = ({
           选择用于搜索的工具。自动选择会优先使用MCP工具
         </p>
       </div>
+
+      <MCPServerSelector
+        servers={mcpServers}
+        selectedServers={selectedMcpServers}
+        onChange={setSelectedMcpServers}
+        disabled={isLoading}
+        searchProvider={searchProvider}
+      />
 
       <Button type="submit" disabled={isLoading || !targetAudience.trim() || !selectedProvider}>
         {isLoading ? '分析中...' : '开始分析'}

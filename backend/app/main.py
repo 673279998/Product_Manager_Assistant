@@ -37,7 +37,7 @@ def setup_logging_environment():
 # 初始化日志环境
 system_encoding = setup_logging_environment()
 
-log_file = Path(__file__).resolve().parent.parent / "backend.log"
+log_file = Path(__file__).resolve().parent.parent.parent / "logs" / "backend.log"
 
 # 创建处理程序
 handlers = [
