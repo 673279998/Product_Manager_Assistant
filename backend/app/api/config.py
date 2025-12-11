@@ -554,26 +554,24 @@ async def test_search_provider(
 @router.get("/mcp", response_model=MCPServersListResponse)
 async def get_mcp_servers():
     """
-    获取MCP服务器配置 - LangChain Enhanced
+    Get MCP servers configuration
     """
     try:
         integration_service = get_langchain_integration_service()
         
+        # Try to initialize if needed, but don't fail if it fails
         if not integration_service.initialized:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="LangChain services not initialized"
-            )
+            try:
+                await integration_service.initialize()
+            except Exception as e:
+                logger.warning(f"Service initialization failed during get: {e}")
         
-        mcp_service = integration_service.mcp_service
-        if not mcp_service:
-            return MCPServersListResponse(
-                servers=[],
-                total_count=0
-            )
-        
-        # Get config service to access configured servers
-        config_service = get_langchain_config_service()
+        # Get config service - fallback to direct access if integration service not ready
+        if integration_service.config_service:
+            config_service = integration_service.config_service
+        else:
+            config_service = get_langchain_config_service()
+            
         mcp_config = config_service.config.get("mcp_servers", {})
         
         servers = {}
@@ -592,58 +590,63 @@ async def get_mcp_servers():
                 "tool_count": 0
             }
         
-        # 2. Get active tools and update status/tools
-        tools = await mcp_service.list_tools()
-        
-        for tool_name, tool_info in tools.items():
-            # Handle both dict and object (dataclass)
-            if hasattr(tool_info, "server_name"):
-                server_name = tool_info.server_name
-                description = tool_info.description
-                schema = tool_info.input_schema
-            elif isinstance(tool_info, dict):
-                server_name = tool_info.get("server_name") or tool_info.get("server", "unknown")
-                description = tool_info.get("description", "")
-                schema = tool_info.get("input_schema") or tool_info.get("schema", {})
-            else:
-                server_name = "unknown"
-                description = str(tool_info)
-                schema = {}
-
-            # Skip mock tools (server_name starts with "mock_")
-            if server_name.startswith("mock_"):
-                continue
-
-            # If this server wasn't in config, add it now
-            if server_name not in servers:
-                # Try to find if it matches a config by values.name
-                matched_config = None
-                for conf_name, conf in mcp_config.items():
-                    if conf.get("values", {}).get("name") == server_name:
-                        matched_config = conf
-                        break
+        # 2. Get active tools and update status/tools if service is available
+        mcp_service = integration_service.mcp_service
+        if mcp_service:
+            try:
+                tools = await mcp_service.list_tools()
                 
-                command = matched_config.get("command") if matched_config else None
-                args = matched_config.get("args") if matched_config else []
-                
-                servers[server_name] = {
-                    "server_name": server_name,
-                    "command": command,
-                    "args": args,
-                    "tools": [],
-                    "status": "connected",
-                    "tool_count": 0
-                }
-            else:
-                # It was in config, so mark it as connected
-                servers[server_name]["status"] = "connected"
-            
-            servers[server_name]["tools"].append({
-                "name": tool_name,
-                "description": description,
-                "schema": schema
-            })
-            servers[server_name]["tool_count"] += 1
+                for tool_name, tool_info in tools.items():
+                    # Handle both dict and object (dataclass)
+                    if hasattr(tool_info, "server_name"):
+                        server_name = tool_info.server_name
+                        description = tool_info.description
+                        schema = tool_info.input_schema
+                    elif isinstance(tool_info, dict):
+                        server_name = tool_info.get("server_name") or tool_info.get("server", "unknown")
+                        description = tool_info.get("description", "")
+                        schema = tool_info.get("input_schema") or tool_info.get("schema", {})
+                    else:
+                        server_name = "unknown"
+                        description = str(tool_info)
+                        schema = {}
+
+                    # Skip mock tools (server_name starts with "mock_")
+                    if server_name.startswith("mock_"):
+                        continue
+
+                    # If this server wasn't in config, add it now
+                    if server_name not in servers:
+                        # Try to find if it matches a config by values.name
+                        matched_config = None
+                        for conf_name, conf in mcp_config.items():
+                            if conf.get("values", {}).get("name") == server_name:
+                                matched_config = conf
+                                break
+                        
+                        command = matched_config.get("command") if matched_config else None
+                        args = matched_config.get("args") if matched_config else []
+                        
+                        servers[server_name] = {
+                            "server_name": server_name,
+                            "command": command,
+                            "args": args,
+                            "tools": [],
+                            "status": "connected",
+                            "tool_count": 0
+                        }
+                    else:
+                        # It was in config, so mark it as connected
+                        servers[server_name]["status"] = "connected"
+                    
+                    servers[server_name]["tools"].append({
+                        "name": tool_name,
+                        "description": description,
+                        "schema": schema
+                    })
+                    servers[server_name]["tool_count"] += 1
+            except Exception as e:
+                logger.error(f"Failed to list tools from MCP service: {e}")
         
         return MCPServersListResponse(
             servers=list(servers.values()),
@@ -996,41 +999,51 @@ async def get_available_tools():
 @router.post("/mcp", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
 async def create_mcp_server(server_data: Dict[str, Any]):
     """
-    创建MCP服务器配置 - LangChain Enhanced
+    Create MCP server configuration
     """
     try:
-        # Get server name
+        integration_service = get_langchain_integration_service()
+        
+        # Ensure service is initialized
+        if not integration_service.initialized:
+            try:
+                await integration_service.initialize()
+            except Exception as e:
+                logger.warning(f"Service initialization failed during creation: {e}")
+        
         server_name = server_data.get("server_name")
         if not server_name:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="server_name is required"
             )
-        
-        # Get langchain config service and add MCP server
-        langchain_config_service = get_langchain_config_service()
-        # Convert server_data to ensure all values are JSON serializable
-        server_config = {
-            "command": server_data.get("command", ""),
-            "args": server_data.get("args", []),
-            "env": server_data.get("env", {}),
-            "values": server_data.get("values", {}),
-            "enabled": server_data.get("enabled", True)
-        }
-        langchain_config_service.config["mcp_servers"][server_name] = server_config
-        langchain_config_service._save_config()
+
+        # Use config service from integration service if available, else fallback
+        if integration_service.config_service:
+            config_service = integration_service.config_service
+        else:
+            config_service = get_langchain_config_service()
+            
+        # Add to config
+        config_service.add_mcp_server(
+            server_name=server_name,
+            command=server_data.get("command", ""),
+            args=server_data.get("args", []),
+            env=server_data.get("env", {}),
+            enabled=server_data.get("enabled", True)
+        )
         
         # Reinitialize MCP service with new configuration
-        integration_service = get_langchain_integration_service()
-        await integration_service.reinitialize_service("mcp")
-        
-        logger.info(f"Successfully created MCP server: {server_name}")
+        if integration_service.initialized:
+            await integration_service.reinitialize_service("mcp")
         
         return SuccessResponse(
             success=True,
             message=f"MCP server '{server_name}' created successfully"
         )
         
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Failed to create MCP server: {e}")
         raise HTTPException(
@@ -1094,45 +1107,40 @@ async def update_mcp_server(server_name: str, server_data: Dict[str, Any]):
 
 
 @router.post("/mcp/batch", response_model=SuccessResponse)
-async def update_all_mcp_servers(config_data: MCPServersConfig):
+async def update_mcp_servers_batch(config_data: MCPServersConfig):
     """
-    批量更新MCP服务器配置 - LangChain Enhanced
-    
-    接受前端发送的 { mcpServers: { server1: {...}, server2: {...} } } 格式数据
-    这个端点用于增量更新指定的MCP服务器配置（保留未列出的现有配置）
+    Batch update MCP servers configuration
     """
     try:
-        langchain_config_service = get_langchain_config_service()
-        
-        # 获取批量更新配置并确保所有值都是可序列化的
-        updated_count = 0
-        for server_name, server_config in config_data.mcpServers.items():
-            # 确保每个服务器配置都是普通字典
-            serializable_config = {
-                "command": str(server_config.command),
-                "args": list(server_config.args) if server_config.args else [],
-                "env": dict(server_config.env) if server_config.env else {},
-                "values": dict(server_config.values) if server_config.values else {},
-                "enabled": bool(getattr(server_config, 'enabled', True))
-            }
-            
-            # 增量更新配置（不覆盖未指定的服务器）
-            langchain_config_service.config["mcp_servers"][server_name] = serializable_config
-            updated_count += 1
-        
-        # 保存配置
-        langchain_config_service._save_config()
-        
-        # 重新初始化MCP服务
         integration_service = get_langchain_integration_service()
-        await integration_service.reinitialize_service("mcp")
         
-        server_names = list(config_data.mcpServers.keys())
-        logger.info(f"Successfully updated {updated_count} MCP servers: {server_names}")
+        # Ensure service is initialized
+        if not integration_service.initialized:
+             try:
+                await integration_service.initialize()
+             except Exception as e:
+                logger.warning(f"Service initialization failed during update: {e}")
+             
+        # Update servers using LangChain Config Service
+        if integration_service.config_service:
+            config_service = integration_service.config_service
+        else:
+             config_service = get_langchain_config_service()
+        
+        # Convert Pydantic models to dicts
+        servers_dict = {}
+        for name, config in config_data.mcpServers.items():
+            servers_dict[name] = config.dict()
+            
+        config_service.update_mcp_servers(servers_dict)
+        
+        # Re-initialize MCP service to apply changes
+        if integration_service.initialized:
+            await integration_service.reinitialize_service("mcp")
         
         return SuccessResponse(
             success=True,
-            message=f"Successfully updated {updated_count} MCP servers"
+            message=f"Updated {len(servers_dict)} MCP servers"
         )
         
     except Exception as e:
