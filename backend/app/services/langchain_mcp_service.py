@@ -72,7 +72,8 @@ class LangChainMCPService:
             logger.error("MCP library not installed")
             return {}
 
-        # Close existing sessions if re-initializing
+        # Don't close existing sessions if just adding/refreshing
+        # But for now, simple re-init is safer to clear stale states
         if self.initialized:
             await self.cleanup()
             
@@ -82,6 +83,7 @@ class LangChainMCPService:
         
         # Get configuration
         config_service = get_config_service()
+        # Ensure we get config with both snake_case and camelCase keys
         mcp_servers = config_service.get_mcp_servers()
         
         if not mcp_servers:
@@ -102,8 +104,13 @@ class LangChainMCPService:
                 env = config.get("env", {})
                 
                 # Handle Windows command issues
-                if os.name == 'nt' and command == 'npx' and not command.endswith('.cmd'):
-                     command = 'npx.cmd'
+                # 1. npx/uvx need .cmd on Windows
+                if os.name == 'nt':
+                     if command in ['npx', 'uvx', 'npm'] and not command.endswith('.cmd'):
+                         import shutil
+                         cmd_path = shutil.which(f"{command}.cmd")
+                         if cmd_path:
+                             command = f"{command}.cmd"
                 
                 logger.info(f"Connecting to MCP server {name}: {command} {args}")
                 
@@ -141,8 +148,15 @@ class LangChainMCPService:
                     # Broaden search criteria
                     name_lower = tool.name.lower()
                     desc_lower = (tool.description or "").lower()
-                    if any(k in name_lower for k in ["search", "trend", "get", "fetch", "news", "rank"]) or \
-                       any(k in desc_lower for k in ["search", "trend", "get", "fetch", "news", "rank"]):
+                    
+                    # Keywords that indicate a tool can fetch/search/retrieve information
+                    search_keywords = [
+                        "search", "trend", "get", "fetch", "news", "rank", "list", 
+                        "find", "query", "retrieve", "top", "hot"
+                    ]
+                    
+                    if any(k in name_lower for k in search_keywords) or \
+                       any(k in desc_lower for k in search_keywords):
                         self.search_tools[tool_key] = tool_info
                         
             except Exception as e:

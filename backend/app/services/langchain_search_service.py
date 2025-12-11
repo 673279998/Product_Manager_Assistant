@@ -396,7 +396,20 @@ class LangChainSearchService:
     ) -> List[EnhancedSearchResult]:
         """Search using MCP tools via LangChain service"""
         if not self.mcp_service:
-            raise SearchAPIException("MCP service not configured")
+            # Try to get MCP service if not already available
+            from .langchain_mcp_service import get_langchain_mcp_service
+            self.mcp_service = get_langchain_mcp_service()
+            
+            # If still not available or not initialized, try to initialize
+            if not self.mcp_service.initialized:
+                try:
+                    await self.mcp_service.initialize_tools()
+                except Exception as e:
+                     logger.warning(f"Failed to auto-initialize MCP tools: {e}")
+            
+            # If still not available
+            if not self.mcp_service:
+                 raise SearchAPIException("MCP service not configured")
         
         try:
             mcp_results = await self.mcp_service.search_with_mcp(
