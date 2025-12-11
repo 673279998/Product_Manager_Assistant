@@ -227,7 +227,7 @@ async def analyze_competitors(
         # Convert to response format - result is already a dict from langchain service
         response_type = result.get("type", "competitor_analysis")
         # Normalize type for frontend
-        if response_type in ["competitor_analysis_langchain", "competitor_analysis"]:
+        if response_type in ["competitor_analysis_langchain", "competitor_analysis", "competitor_analysis_agent"]:
             response_type = "competitor"
             
         return AnalysisResponse(
@@ -294,7 +294,7 @@ async def analyze_consumer_insights(
         # Convert to response format - result is already a dict from langchain service
         response_type = result.get("type", "consumer_insights")
         # Normalize type for frontend
-        if response_type == "consumer_insights_langchain":
+        if response_type in ["consumer_insights_langchain", "consumer_insights_agent"]:
             response_type = "consumer_insights"
             
         return AnalysisResponse(
@@ -361,7 +361,7 @@ async def analyze_ingredients(
         # Convert to response format - result is already a dict from langchain service
         response_type = result.get("type", "ingredient_analysis")
         # Normalize type for frontend
-        if response_type in ["ingredient_analysis_langchain", "ingredient_analysis"]:
+        if response_type in ["ingredient_analysis_langchain", "ingredient_analysis", "ingredient_langchain", "ingredient_agent"]:
             response_type = "ingredient"
             
         return AnalysisResponse(

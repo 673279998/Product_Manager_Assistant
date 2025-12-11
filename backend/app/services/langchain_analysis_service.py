@@ -488,6 +488,11 @@ class LangChainAnalysisService:
         """
         logger.info(f"Starting advanced competitor analysis for: {competitor_name}")
         
+        # Force agent mode if search provider is MCP
+        if search_provider == "mcp":
+            use_agent = True
+            logger.info("MCP search provider selected, switching to Agent mode automatically")
+            
         try:
             if use_agent:
                 return await self._analyze_competitor_with_agent(
@@ -666,11 +671,18 @@ class LangChainAnalysisService:
         # Create prompt for analysis agent
         prompt = ChatPromptTemplate.from_messages([
             ("system", """
-            你是一位专注于竞争情报和市场研究的商业分析专家。
-            你可以使用各种搜索工具来收集信息。
+            你是一位全能的食品行业产品经理助手和商业分析专家。
+            你的专业领域涵盖：
+            1. 市场趋势分析
+            2. 竞争对手分析
+            3. 消费者洞察
+            4. 食品成分与配方研究
+            
+            你可以使用各种搜索工具（特别是MCP工具）来收集信息。
+            如果用户选择了MCP搜索或你发现有相关的MCP工具可用，请优先使用它们获取高质量、实时的行业数据。
             
             对于分析任务：
-            1. 使用搜索工具收集全面的信息
+            1. 积极使用搜索工具收集全面的信息，不要仅依赖训练数据
             2. 综合来自多个来源的信息
             3. 提供结构化、可操作的洞察
             4. 尽可能引用来源和证据
@@ -840,10 +852,11 @@ class LangChainAnalysisService:
         search_provider: str = "auto",
         num_results: int = 10,
         mcp_servers: Optional[List[str]] = None,
-        use_structured_output: bool = True
+        use_structured_output: bool = True,
+        use_agent: bool = False
     ) -> Dict[str, Any]:
         """
-        Consumer insights analysis using LangChain
+        Consumer insights analysis using LangChain or Agent
         
         Args:
             target_audience: Target audience description
@@ -854,11 +867,22 @@ class LangChainAnalysisService:
             num_results: Number of search results
             mcp_servers: Optional MCP servers
             use_structured_output: Whether to use structured output
+            use_agent: Whether to use autonomous agent analysis
             
         Returns:
             Consumer insights analysis result
         """
         logger.info(f"Starting consumer insights analysis for: {target_audience}")
+        
+        # Force agent mode if search provider is MCP
+        if search_provider == "mcp":
+            use_agent = True
+            logger.info("MCP search provider selected, switching to Agent mode automatically")
+            
+        if use_agent:
+            return await self._analyze_consumer_insights_with_agent(
+                target_audience, llm_provider, project_id, db, search_provider, num_results
+            )
         
         try:
             # Step 1: Enhanced search
@@ -950,6 +974,70 @@ class LangChainAnalysisService:
             logger.error(f"Consumer insights analysis failed: {e}")
             raise LangChainLLMException(f"Consumer insights analysis failed: {str(e)}")
 
+    async def _analyze_consumer_insights_with_agent(
+        self,
+        target_audience: str,
+        llm_provider: str,
+        project_id: Optional[str],
+        db: Optional[Session],
+        search_provider: str,
+        num_results: int
+    ) -> Dict[str, Any]:
+        """Analyze consumer insights using autonomous agent"""
+        # Create analysis agent
+        if not self.analysis_agent:
+            await self._create_analysis_agent(llm_provider)
+        
+        # Prepare agent prompt
+        agent_prompt = f"""
+        请为目标受众"{target_audience}"进行深入的消费者洞察分析。
+        
+        你的分析应包括：
+        1. 人口统计特征：年龄、性别、地域、收入水平等
+        2. 心理特征与生活方式：价值观、兴趣爱好、生活态度
+        3. 痛点与需求：他们在食品消费中遇到的问题和未满足的需求
+        4. 产品偏好：喜欢的口味、包装、品牌类型等
+        5. 产品开发建议：针对该人群的创新机会
+        
+        使用可用的搜索工具（特别是MCP工具）来收集相关信息，并提供详细、结构化的分析。
+        """
+        
+        # Execute agent
+        agent_result = await self.analysis_agent.ainvoke({"input": agent_prompt})
+        
+        logger.info(f"Agent consumer insights analysis completed for {target_audience}")
+        logger.debug(f"Agent Result: {json.dumps(agent_result, ensure_ascii=False, default=str)}")
+        
+        # Prepare enhanced result
+        enhanced_result = {
+            "id": None,
+            "type": "consumer_insights_agent",
+            "query": target_audience,
+            "search_results": [],  # Agent handles its own search
+            "analysis": {
+                "agent_output": agent_result.get("output", ""),
+                "intermediate_steps": agent_result.get("intermediate_steps", [])
+            },
+            "chain_used": "autonomous_agent",
+            "provider": llm_provider,
+            "created_at": datetime.utcnow().isoformat()
+        }
+        
+        # Save to database if session provided
+        if db:
+            analysis_record = self._save_analysis_to_db(
+                db=db,
+                project_id=project_id,
+                analysis_type="consumer_insights_agent",
+                query=target_audience,
+                llm_provider=llm_provider,
+                search_results=[],
+                analysis_result=enhanced_result["analysis"]
+            )
+            enhanced_result["id"] = analysis_record.id
+        
+        return enhanced_result
+
     async def analyze_ingredients(
         self,
         ingredient_name: str,
@@ -959,10 +1047,11 @@ class LangChainAnalysisService:
         search_provider: str = "auto",
         num_results: int = 10,
         mcp_servers: Optional[List[str]] = None,
-        use_structured_output: bool = True
+        use_structured_output: bool = True,
+        use_agent: bool = False
     ) -> Dict[str, Any]:
         """
-        Ingredient analysis using LangChain
+        Ingredient analysis using LangChain or Agent
         
         Args:
             ingredient_name: Name of ingredient to analyze
@@ -973,11 +1062,22 @@ class LangChainAnalysisService:
             num_results: Number of search results
             mcp_servers: Optional MCP servers
             use_structured_output: Whether to use structured output
+            use_agent: Whether to use autonomous agent analysis
             
         Returns:
             Ingredient analysis result
         """
         logger.info(f"Starting ingredient analysis for: {ingredient_name}")
+        
+        # Force agent mode if search provider is MCP
+        if search_provider == "mcp":
+            use_agent = True
+            logger.info("MCP search provider selected, switching to Agent mode automatically")
+            
+        if use_agent:
+            return await self._analyze_ingredients_with_agent(
+                ingredient_name, llm_provider, project_id, db, search_provider, num_results
+            )
         
         try:
             # Step 1: Enhanced search
@@ -1069,6 +1169,70 @@ class LangChainAnalysisService:
         except Exception as e:
             logger.error(f"Ingredient analysis failed: {e}")
             raise LangChainLLMException(f"Ingredient analysis failed: {str(e)}")
+
+    async def _analyze_ingredients_with_agent(
+        self,
+        ingredient_name: str,
+        llm_provider: str,
+        project_id: Optional[str],
+        db: Optional[Session],
+        search_provider: str,
+        num_results: int
+    ) -> Dict[str, Any]:
+        """Analyze ingredients using autonomous agent"""
+        # Create analysis agent
+        if not self.analysis_agent:
+            await self._create_analysis_agent(llm_provider)
+        
+        # Prepare agent prompt
+        agent_prompt = f"""
+        请为成分"{ingredient_name}"进行全面的分析。
+        
+        你的分析应包括：
+        1. 基本信息：来源、化学结构（如适用）、分类
+        2. 营养与功能特性：健康益处、功能作用（如增稠、防腐等）
+        3. 应用场景：在各类食品饮料中的应用
+        4. 配方建议：添加量、复配建议、工艺注意事项
+        5. 过敏原信息与法规：各国法规限制、标签要求、安全性评估
+        
+        使用可用的搜索工具（特别是MCP工具）来收集相关信息，并提供详细、结构化的分析。
+        """
+        
+        # Execute agent
+        agent_result = await self.analysis_agent.ainvoke({"input": agent_prompt})
+        
+        logger.info(f"Agent ingredient analysis completed for {ingredient_name}")
+        logger.debug(f"Agent Result: {json.dumps(agent_result, ensure_ascii=False, default=str)}")
+        
+        # Prepare enhanced result
+        enhanced_result = {
+            "id": None,
+            "type": "ingredient_agent",
+            "query": ingredient_name,
+            "search_results": [],  # Agent handles its own search
+            "analysis": {
+                "agent_output": agent_result.get("output", ""),
+                "intermediate_steps": agent_result.get("intermediate_steps", [])
+            },
+            "chain_used": "autonomous_agent",
+            "provider": llm_provider,
+            "created_at": datetime.utcnow().isoformat()
+        }
+        
+        # Save to database if session provided
+        if db:
+            analysis_record = self._save_analysis_to_db(
+                db=db,
+                project_id=project_id,
+                analysis_type="ingredient_agent",
+                query=ingredient_name,
+                llm_provider=llm_provider,
+                search_results=[],
+                analysis_result=enhanced_result["analysis"]
+            )
+            enhanced_result["id"] = analysis_record.id
+        
+        return enhanced_result
 
     async def generate_innovation(
         self,
