@@ -36,6 +36,7 @@ dist-ssr/
 .vscode/
 .idea/
 .kiro/
+.kiro/
 *.swp
 *.swo
 *~
