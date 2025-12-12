@@ -45,16 +45,25 @@ class DocumentExportRequest(BaseModel):
 
 class DocumentResponse(BaseModel):
     """文档响应"""
-    id: str
-    project_id: Optional[str]
+    id: str = Field(..., alias="document_id")
+    project_id: Optional[str] = None
     template_type: str
     title: str
     content: str
-    created_at: datetime
-    updated_at: datetime
+    created_at: datetime | str
+    updated_at: Optional[datetime | str] = None
+    
+    # LangChain enhanced fields
+    success: bool = True
+    format: str = "markdown"
+    metadata: dict = {}
+    word_count: Optional[int] = 0
+    sections: list = []
+    changes_summary: Optional[str] = None
     
     class Config:
         from_attributes = True
+        populate_by_name = True
 
 
 class DocumentExportResponse(BaseModel):

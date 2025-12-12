@@ -82,12 +82,12 @@ async def _save_document_history(
     try:
         history_service = HistoryService(db)
         history_record = HistoryCreate(
-            user_id=user_id,
-            analysis_type=f"document_{action}",
-            request_data=json.dumps(request_data, ensure_ascii=False),
-            response_data=json.dumps(response_data, ensure_ascii=False)
+            action_type=f"document_{action}",
+            query=json.dumps(request_data, ensure_ascii=False),
+            result_id=response_data.get("document_id") if isinstance(response_data, dict) else None,
+            result_data=json.dumps(response_data, ensure_ascii=False)
         )
-        history_service.create_history(history_record)
+        history_service.create_history_record(history_record)
     except Exception as e:
         logger.error(f"Failed to save document history: {e}")
         # Don't fail the document operation if history saving fails
@@ -192,10 +192,11 @@ async def generate_document(
         return DocumentResponse(
             success=True,
             document_id=result.get("document_id"),
+            project_id=request.project_id,
             template_type=request.template_type,
             title=result.get("title"),
             content=result.get("content"),
-            format=result.get("format", request.output_format),
+            format=result.get("format", "markdown"),
             created_at=result.get("created_at"),
             metadata=result.get("metadata", {}),
             word_count=result.get("word_count"),
