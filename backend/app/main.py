@@ -39,10 +39,22 @@ system_encoding = setup_logging_environment()
 
 log_file = Path(__file__).resolve().parent.parent.parent / "logs" / "backend.log"
 
+# Ensure log directory exists
+log_file.parent.mkdir(parents=True, exist_ok=True)
+
 # 创建处理程序
-handlers = [
-    logging.FileHandler(log_file, encoding='utf-8')
-]
+handlers = []
+
+try:
+    handlers.append(logging.FileHandler(log_file, encoding='utf-8'))
+except PermissionError:
+    # If backend.log is locked, create a new log file with timestamp
+    import time
+    timestamp = int(time.time())
+    new_log_file = log_file.parent / f"backend_{timestamp}.log"
+    print(f"Warning: Could not write to {log_file} (Permission Denied). Using {new_log_file} instead.")
+    handlers.append(logging.FileHandler(new_log_file, encoding='utf-8'))
+
 
 # 为StreamHandler设置UTF-8编码
 if sys.platform == 'win32':
