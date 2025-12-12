@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 from sqlalchemy.orm import Session, joinedload
+from ..core.config import BACKEND_ROOT
 from ..models import Project, Analysis, Innovation, Document
 from ..schemas.export_import import (
     ProjectExport,
@@ -27,9 +28,13 @@ class ExportImportException(Exception):
 class ExportImportService:
     """Service for exporting and importing project data"""
     
-    def __init__(self, db: Session, data_dir: str = "data/exports"):
+    def __init__(self, db: Session, data_dir: Optional[str] = None):
         self.db = db
-        self.data_dir = Path(data_dir)
+        if data_dir:
+            self.data_dir = Path(data_dir)
+        else:
+            self.data_dir = BACKEND_ROOT / "data" / "exports"
+        
         self.data_dir.mkdir(parents=True, exist_ok=True)
     
     def export_project(self, project_id: str) -> Optional[ProjectExport]:

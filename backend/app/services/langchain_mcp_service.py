@@ -369,6 +369,8 @@ class LangChainMCPService:
                     args["text"] = query
                 elif "topic" in props:
                     args["topic"] = query
+                elif "search_query" in props:
+                    args["search_query"] = query
                 else:
                     # If tool requires args but we can't map query, check if there's a single required string arg
                     required = tool.input_schema.get("required", [])
@@ -393,10 +395,18 @@ class LangChainMCPService:
                 if response["success"]:
                     # Check if result is empty or error-like
                     result_text = response["result"]
-                    if not result_text or "error" in result_text.lower() and len(result_text) < 100:
-                        logger.warning(f"Tool {tool.name} returned empty or error result: {result_text}")
+                    
+                    if not result_text:
+                        logger.warning(f"Tool {tool.name} returned empty result")
                         continue
                         
+                    # Log schema if error occurs for debugging
+                    if "error" in result_text.lower() and len(result_text) < 200:
+                        logger.warning(f"Tool {tool.name} returned potential error: {result_text}. Schema keys: {list(props.keys())}")
+                        # Skip if it seems like a generic execution error
+                        if "error calling tool" in result_text.lower():
+                             continue
+                    
                     results.append({
                         "title": f"{tool.description or tool.name}",
                         "url": f"mcp://{tool.server_name}/{tool.name}",

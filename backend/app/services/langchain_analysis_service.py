@@ -284,7 +284,8 @@ class LangChainAnalysisService:
                 project_id=project_id,
                 db=db,
                 search_provider=search_provider,
-                num_results=num_results
+                num_results=num_results,
+                mcp_servers=mcp_servers
             )
         
         try:
@@ -384,12 +385,21 @@ class LangChainAnalysisService:
         project_id: Optional[str],
         db: Optional[Session],
         search_provider: str,
-        num_results: int
+        num_results: int,
+        mcp_servers: Optional[List[str]] = None
     ) -> Dict[str, Any]:
         """Analyze market trends using autonomous agent"""
         # Create analysis agent
-        if not self.analysis_agent:
-            await self._create_analysis_agent(llm_provider)
+        agent_executor = None
+        
+        if mcp_servers:
+            # If specific MCP servers are requested, create a custom agent for this request
+            agent_executor = await self._create_custom_agent(llm_provider, mcp_servers)
+        else:
+            # Use default cached agent
+            if not self.analysis_agent:
+                await self._create_analysis_agent(llm_provider)
+            agent_executor = self.analysis_agent
         
         # Prepare agent prompt
         agent_prompt = f"""
@@ -408,7 +418,7 @@ class LangChainAnalysisService:
         
         try:
             # Execute agent
-            agent_result = await self.analysis_agent.ainvoke({"input": agent_prompt})
+            agent_result = await agent_executor.ainvoke({"input": agent_prompt})
             
             logger.info(f"Agent market trends analysis completed for {query}")
             logger.debug(f"Agent Result: {json.dumps(agent_result, ensure_ascii=False, default=str)}")
@@ -472,7 +482,8 @@ class LangChainAnalysisService:
         db: Optional[Session] = None,
         search_provider: str = "auto",
         num_results: int = 15,
-        use_agent: bool = False
+        use_agent: bool = False,
+        mcp_servers: Optional[List[str]] = None
     ) -> Dict[str, Any]:
         """
         Advanced competitor analysis with optional agent autonomy
@@ -485,6 +496,7 @@ class LangChainAnalysisService:
             search_provider: Search provider
             num_results: Number of search results
             use_agent: Whether to use autonomous agent analysis
+            mcp_servers: Optional list of MCP servers to use
             
         Returns:
             Enhanced competitor analysis
@@ -502,11 +514,11 @@ class LangChainAnalysisService:
         try:
             if use_agent:
                 return await self._analyze_competitor_with_agent(
-                    competitor_name, llm_provider, project_id, db, search_provider, num_results
+                    competitor_name, llm_provider, project_id, db, search_provider, num_results, mcp_servers
                 )
             else:
                 return await self._analyze_competitor_with_chain(
-                    competitor_name, llm_provider, project_id, db, search_provider, num_results
+                    competitor_name, llm_provider, project_id, db, search_provider, num_results, mcp_servers
                 )
                 
         except Exception as e:
@@ -520,7 +532,8 @@ class LangChainAnalysisService:
         project_id: Optional[str],
         db: Optional[Session],
         search_provider: str,
-        num_results: int
+        num_results: int,
+        mcp_servers: Optional[List[str]] = None
     ) -> Dict[str, Any]:
         """Analyze competitor using structured chain"""
         # Search for comprehensive competitor information
@@ -531,12 +544,18 @@ class LangChainAnalysisService:
             f"{competitor_name} competitive advantages disadvantages"
         ]
         
+        # Prepare search arguments
+        search_kwargs = {}
+        if mcp_servers:
+            search_kwargs["mcp_servers"] = mcp_servers
+
         all_results = []
         for query in search_queries:
             results = await self.search_service.search(
                 query=query,
                 provider=search_provider,
-                num_results=num_results // len(search_queries)
+                num_results=num_results // len(search_queries),
+                **search_kwargs
             )
             logger.debug(f"Search for '{query}' returned {len(results)} results")
             all_results.extend(results)
@@ -602,12 +621,22 @@ class LangChainAnalysisService:
         project_id: Optional[str],
         db: Optional[Session],
         search_provider: str,
-        num_results: int
+        num_results: int,
+        mcp_servers: Optional[List[str]] = None
     ) -> Dict[str, Any]:
         """Analyze competitor using autonomous agent"""
         # Create analysis agent
-        if not self.analysis_agent:
-            await self._create_analysis_agent(llm_provider)
+        agent_executor = None
+        
+        if mcp_servers:
+            # If specific MCP servers are requested, create a custom agent for this request
+            # We don't cache this agent as it has specific tools
+            agent_executor = await self._create_custom_agent(llm_provider, mcp_servers)
+        else:
+            # Use default cached agent
+            if not self.analysis_agent:
+                await self._create_analysis_agent(llm_provider)
+            agent_executor = self.analysis_agent
         
         # Prepare agent prompt
         agent_prompt = f"""
@@ -625,7 +654,7 @@ class LangChainAnalysisService:
         """
         
         # Execute agent
-        agent_result = await self.analysis_agent.ainvoke({"input": agent_prompt})
+        agent_result = await agent_executor.ainvoke({"input": agent_prompt})
         
         logger.info(f"Agent analysis completed for {competitor_name}")
         logger.debug(f"Agent Result: {json.dumps(agent_result, ensure_ascii=False, default=str)}")
@@ -708,6 +737,72 @@ class LangChainAnalysisService:
         # Create agent
         agent = create_openai_functions_agent(model, search_tools, prompt)
         self.analysis_agent = AgentExecutor(
+            agent=agent,
+            tools=search_tools,
+            verbose=True,
+            max_iterations=5,
+            handle_parsing_errors=True
+        )
+    
+    async def _create_custom_agent(self, llm_provider: str, mcp_servers: List[str]):
+        """Create a custom agent with specific MCP tools"""
+        # Check if agent components are available
+        if create_openai_functions_agent is None or AgentExecutor is None:
+            raise LangChainAnalysisException(
+                "LangChain agent components not available. "
+                "Please ensure compatible langchain version is installed."
+            )
+
+        model = self.llm_service.get_model(llm_provider)
+        if not model:
+            raise LangChainLLMException(f"Provider not available: {llm_provider}")
+        
+        # Get basic search tools
+        search_tools = self.search_service.get_langchain_tools()
+        
+        # Add filtered MCP tools
+        if self.mcp_service:
+            all_mcp_tools = self.mcp_service.create_langchain_tools_list()
+            
+            # Filter tools based on selected servers
+            filtered_mcp_tools = []
+            for tool in all_mcp_tools:
+                # Tool name format is usually "{server_name}_{tool_name}"
+                for server in mcp_servers:
+                    if tool.name.startswith(f"{server}_"):
+                        filtered_mcp_tools.append(tool)
+                        break
+            
+            search_tools.extend(filtered_mcp_tools)
+            logger.info(f"Created custom agent with {len(filtered_mcp_tools)} MCP tools from servers: {mcp_servers}")
+        
+        # Create prompt for analysis agent
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", """
+            你是一位全能的食品行业产品经理助手和商业分析专家。
+            你的专业领域涵盖：
+            1. 市场趋势分析
+            2. 竞争对手分析
+            3. 消费者洞察
+            4. 食品成分与配方研究
+            
+            你可以使用各种搜索工具（特别是MCP工具）来收集信息。
+            用户指定了特定的MCP工具服务器，请重点使用这些工具获取信息。
+            
+            对于分析任务：
+            1. 积极使用搜索工具收集全面的信息，不要仅依赖训练数据
+            2. 综合来自多个来源的信息
+            3. 提供结构化、可操作的洞察
+            4. 尽可能引用来源和证据
+            5. 考虑多种视角和局限性
+            """),
+            ("human", "{input}"),
+            MessagesPlaceholder(variable_name="agent_scratchpad"),
+        ])
+        
+        # Create agent
+        agent = create_openai_functions_agent(model, search_tools, prompt)
+        return AgentExecutor(
             agent=agent,
             tools=search_tools,
             verbose=True,
@@ -897,7 +992,7 @@ class LangChainAnalysisService:
             
         if use_agent:
             return await self._analyze_consumer_insights_with_agent(
-                target_audience, llm_provider, project_id, db, search_provider, num_results
+                target_audience, llm_provider, project_id, db, search_provider, num_results, mcp_servers
             )
         
         try:
@@ -997,12 +1092,21 @@ class LangChainAnalysisService:
         project_id: Optional[str],
         db: Optional[Session],
         search_provider: str,
-        num_results: int
+        num_results: int,
+        mcp_servers: Optional[List[str]] = None
     ) -> Dict[str, Any]:
         """Analyze consumer insights using autonomous agent"""
         # Create analysis agent
-        if not self.analysis_agent:
-            await self._create_analysis_agent(llm_provider)
+        agent_executor = None
+        
+        if mcp_servers:
+            # If specific MCP servers are requested, create a custom agent for this request
+            agent_executor = await self._create_custom_agent(llm_provider, mcp_servers)
+        else:
+            # Use default cached agent
+            if not self.analysis_agent:
+                await self._create_analysis_agent(llm_provider)
+            agent_executor = self.analysis_agent
         
         # Prepare agent prompt
         agent_prompt = f"""
@@ -1019,7 +1123,7 @@ class LangChainAnalysisService:
         """
         
         # Execute agent
-        agent_result = await self.analysis_agent.ainvoke({"input": agent_prompt})
+        agent_result = await agent_executor.ainvoke({"input": agent_prompt})
         
         logger.info(f"Agent consumer insights analysis completed for {target_audience}")
         logger.debug(f"Agent Result: {json.dumps(agent_result, ensure_ascii=False, default=str)}")
@@ -1095,7 +1199,7 @@ class LangChainAnalysisService:
             
         if use_agent:
             return await self._analyze_ingredients_with_agent(
-                ingredient_name, llm_provider, project_id, db, search_provider, num_results
+                ingredient_name, llm_provider, project_id, db, search_provider, num_results, mcp_servers
             )
         
         try:
@@ -1196,12 +1300,21 @@ class LangChainAnalysisService:
         project_id: Optional[str],
         db: Optional[Session],
         search_provider: str,
-        num_results: int
+        num_results: int,
+        mcp_servers: Optional[List[str]] = None
     ) -> Dict[str, Any]:
         """Analyze ingredients using autonomous agent"""
         # Create analysis agent
-        if not self.analysis_agent:
-            await self._create_analysis_agent(llm_provider)
+        agent_executor = None
+        
+        if mcp_servers:
+            # If specific MCP servers are requested, create a custom agent for this request
+            agent_executor = await self._create_custom_agent(llm_provider, mcp_servers)
+        else:
+            # Use default cached agent
+            if not self.analysis_agent:
+                await self._create_analysis_agent(llm_provider)
+            agent_executor = self.analysis_agent
         
         # Prepare agent prompt
         agent_prompt = f"""
@@ -1218,7 +1331,7 @@ class LangChainAnalysisService:
         """
         
         # Execute agent
-        agent_result = await self.analysis_agent.ainvoke({"input": agent_prompt})
+        agent_result = await agent_executor.ainvoke({"input": agent_prompt})
         
         logger.info(f"Agent ingredient analysis completed for {ingredient_name}")
         logger.debug(f"Agent Result: {json.dumps(agent_result, ensure_ascii=False, default=str)}")
