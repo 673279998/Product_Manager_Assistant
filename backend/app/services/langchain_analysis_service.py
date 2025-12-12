@@ -271,8 +271,11 @@ class LangChainAnalysisService:
         
         # Force agent mode if search provider is MCP, as requested by user
         if search_provider == "mcp":
-            use_agent = True
-            logger.info("MCP search provider selected, switching to Agent mode automatically")
+            if create_openai_functions_agent is not None and AgentExecutor is not None:
+                use_agent = True
+                logger.info("MCP search provider selected, switching to Agent mode automatically")
+            else:
+                logger.warning("MCP search provider selected but Agent components not available. Falling back to chain mode.")
             
         if use_agent:
             return await self._analyze_market_trends_with_agent(
@@ -490,8 +493,11 @@ class LangChainAnalysisService:
         
         # Force agent mode if search provider is MCP
         if search_provider == "mcp":
-            use_agent = True
-            logger.info("MCP search provider selected, switching to Agent mode automatically")
+            if create_openai_functions_agent is not None and AgentExecutor is not None:
+                use_agent = True
+                logger.info("MCP search provider selected, switching to Agent mode automatically")
+            else:
+                logger.warning("MCP search provider selected but Agent components not available. Falling back to chain mode.")
             
         try:
             if use_agent:
@@ -656,6 +662,13 @@ class LangChainAnalysisService:
     
     async def _create_analysis_agent(self, llm_provider: str):
         """Create autonomous analysis agent with search tools"""
+        # Check if agent components are available
+        if create_openai_functions_agent is None or AgentExecutor is None:
+            raise LangChainAnalysisException(
+                "LangChain agent components not available. "
+                "Please ensure compatible langchain version is installed."
+            )
+
         model = self.llm_service.get_model(llm_provider)
         if not model:
             raise LangChainLLMException(f"Provider not available: {llm_provider}")
@@ -876,8 +889,11 @@ class LangChainAnalysisService:
         
         # Force agent mode if search provider is MCP
         if search_provider == "mcp":
-            use_agent = True
-            logger.info("MCP search provider selected, switching to Agent mode automatically")
+            if create_openai_functions_agent is not None and AgentExecutor is not None:
+                use_agent = True
+                logger.info("MCP search provider selected, switching to Agent mode automatically")
+            else:
+                logger.warning("MCP search provider selected but Agent components not available. Falling back to chain mode.")
             
         if use_agent:
             return await self._analyze_consumer_insights_with_agent(
@@ -1071,8 +1087,11 @@ class LangChainAnalysisService:
         
         # Force agent mode if search provider is MCP
         if search_provider == "mcp":
-            use_agent = True
-            logger.info("MCP search provider selected, switching to Agent mode automatically")
+            if create_openai_functions_agent is not None and AgentExecutor is not None:
+                use_agent = True
+                logger.info("MCP search provider selected, switching to Agent mode automatically")
+            else:
+                logger.warning("MCP search provider selected but Agent components not available. Falling back to chain mode.")
             
         if use_agent:
             return await self._analyze_ingredients_with_agent(
