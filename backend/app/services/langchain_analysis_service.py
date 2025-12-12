@@ -60,22 +60,97 @@ class CompetitorAnalysis(BaseModel):
     comparison: Dict[str, str] = Field(description="产品特性、定价等方面的比较 (Comparison across product features, pricing, etc.)")
     strategy_recommendations: List[Dict[str, str]] = Field(description="战略建议 (Strategic recommendations)")
 
+class Demographics(BaseModel):
+    """Demographics information"""
+    age_range: str = Field(description="年龄范围 (Age range)")
+    gender: str = Field(description="性别分布 (Gender distribution)")
+    income_level: str = Field(description="收入水平 (Income level)")
+    location: str = Field(description="地域分布 (Geographic location)")
+    education: str = Field(description="教育程度 (Education level)")
+
+class Psychographics(BaseModel):
+    """Psychographics information"""
+    values: str = Field(description="价值观 (Values)")
+    lifestyle: str = Field(description="生活方式 (Lifestyle)")
+    interests: List[str] = Field(description="兴趣爱好 (Interests)")
+    consumption_attitude: str = Field(description="消费态度 (Consumption attitude)")
+
+class PainPoint(BaseModel):
+    """Consumer pain point"""
+    description: str = Field(description="痛点描述 (Pain point description)")
+    importance: str = Field(description="重要性 (Importance level: High/Medium/Low)")
+
+class ConsumerPreferences(BaseModel):
+    """Consumer preferences"""
+    product_features: str = Field(description="产品特性偏好 (Preferred product features)")
+    flavors: str = Field(description="口味偏好 (Preferred flavors)")
+    packaging: str = Field(description="包装偏好 (Preferred packaging)")
+    price_sensitivity: str = Field(description="价格敏感度 (Price sensitivity)")
+    purchase_channels: str = Field(description="购买渠道 (Purchase channels)")
+
+class ProductRecommendation(BaseModel):
+    """Product recommendation"""
+    recommendation: str = Field(description="具体建议 (Specific recommendation)")
+    rationale: str = Field(description="理由 (Rationale)")
+    acceptance_potential: str = Field(description="接受度潜力 (Acceptance potential)")
+
 class ConsumerInsights(BaseModel):
     """Structured consumer insights analysis"""
-    demographics: Dict[str, str] = Field(description="人口统计特征 (Demographic characteristics)")
-    psychographics: Dict[str, Any] = Field(description="心理特征和生活方式 (Psychographic characteristics and lifestyle)")
-    pain_points: List[Dict[str, str]] = Field(description="消费者痛点和需求 (Consumer pain points and needs)")
-    preferences: Dict[str, str] = Field(description="产品和品牌偏好 (Product and brand preferences)")
-    product_recommendations: List[Dict[str, str]] = Field(description="产品开发建议 (Product development recommendations)")
+    demographics: Demographics = Field(description="人口统计特征 (Demographic characteristics)")
+    psychographics: Psychographics = Field(description="心理特征和生活方式 (Psychographic characteristics and lifestyle)")
+    pain_points: List[PainPoint] = Field(description="消费者痛点和需求 (Consumer pain points and needs)")
+    preferences: ConsumerPreferences = Field(description="产品和品牌偏好 (Product and brand preferences)")
+    product_recommendations: List[ProductRecommendation] = Field(description="产品开发建议 (Product development recommendations)")
+
+class IngredientBasicInfo(BaseModel):
+    """Ingredient basic information"""
+    name_cn: str = Field(description="中文名称 (Chinese name)")
+    name_en: str = Field(description="英文名称 (English name)")
+    category: str = Field(description="分类 (Category)")
+    source: str = Field(description="来源 (Source)")
+    description: str = Field(description="详细描述 (Detailed description)")
+
+class IngredientProperties(BaseModel):
+    """Ingredient properties"""
+    nutritional_value: str = Field(description="营养价值 (Nutritional value)")
+    functional_properties: List[str] = Field(description="功能特性 (Functional properties)")
+    sensory_properties: str = Field(description="感官特性 (Sensory properties)")
+    stability: str = Field(description="稳定性 (Stability)")
+
+class IngredientApplication(BaseModel):
+    """Ingredient application"""
+    product_type: str = Field(description="产品类型 (Product type)")
+    purpose: str = Field(description="添加目的 (Purpose of addition)")
+    typical_dosage: str = Field(description="典型添加量 (Typical dosage)")
+
+class FormulationRecommendations(BaseModel):
+    """Formulation recommendations"""
+    dosage_range: str = Field(description="建议添加范围 (Suggested dosage range)")
+    compatibility: str = Field(description="配伍性 (Compatibility)")
+    precautions: str = Field(description="注意事项 (Precautions)")
+    processing: str = Field(description="加工工艺要求 (Processing requirements)")
+
+class AllergenInfo(BaseModel):
+    """Allergen information"""
+    is_allergen: bool = Field(description="是否为过敏原 (Is allergen)")
+    allergen_type: str = Field(description="过敏原类型 (Allergen type)")
+    labeling_requirements: str = Field(description="标签要求 (Labeling requirements)")
+
+class RegulatoryInfo(BaseModel):
+    """Regulatory information"""
+    usage_restrictions: str = Field(description="使用限制 (Usage restrictions)")
+    labeling_requirements: str = Field(description="标签规范 (Labeling standards)")
+    standards: str = Field(description="相关标准 (Relevant standards)")
+    certifications: str = Field(description="认证要求 (Certifications)")
 
 class IngredientAnalysis(BaseModel):
     """Structured ingredient analysis"""
-    basic_info: Dict[str, str] = Field(description="成分基本信息 (Basic ingredient information)")
-    properties: Dict[str, Any] = Field(description="营养和功能特性 (Nutritional and functional properties)")
-    applications: List[Dict[str, str]] = Field(description="应用场景和用例 (Application scenarios and use cases)")
-    formulation_recommendations: Dict[str, str] = Field(description="配方和使用建议 (Formulation and usage recommendations)")
-    allergen_info: Dict[str, Any] = Field(description="过敏原信息和标签要求 (Allergen information and labeling requirements)")
-    regulatory_info: Dict[str, str] = Field(description="法规信息和合规性 (Regulatory information and compliance)")
+    basic_info: IngredientBasicInfo = Field(description="成分基本信息 (Basic ingredient information)")
+    properties: IngredientProperties = Field(description="营养和功能特性 (Nutritional and functional properties)")
+    applications: List[IngredientApplication] = Field(description="应用场景和用例 (Application scenarios and use cases)")
+    formulation_recommendations: FormulationRecommendations = Field(description="配方和使用建议 (Formulation and usage recommendations)")
+    allergen_info: AllergenInfo = Field(description="过敏原信息和标签要求 (Allergen information and labeling requirements)")
+    regulatory_info: RegulatoryInfo = Field(description="法规信息和合规性 (Regulatory information and compliance)")
 
 class InnovationAnalysis(BaseModel):
     """Structured innovation analysis output from LLM"""
