@@ -68,19 +68,15 @@ export const SettingsPage: React.FC = () => {
 
   // Search Provider state
   const [searchProviders, setSearchProviders] = useState<{
-    serpapi: { api_key: string; enabled: boolean; has_api_key: boolean }
     tavily: { api_key: string; enabled: boolean; has_api_key: boolean }
   }>({
-    serpapi: { api_key: '', enabled: false, has_api_key: false },
     tavily: { api_key: '', enabled: false, has_api_key: false }
   })
   const [loadingSearchTest, setLoadingSearchTest] = useState(false)
   const [updatingSearchProviders, setUpdatingSearchProviders] = useState(false)
   const [showSearchApiKeys, setShowSearchApiKeys] = useState<{
-    serpapi: boolean
     tavily: boolean
   }>({
-    serpapi: false,
     tavily: false
   })
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
@@ -119,11 +115,6 @@ export const SettingsPage: React.FC = () => {
         
         // Initialize search providers with current values
         const providers = {
-          serpapi: { 
-            api_key: '', 
-            enabled: false,
-            has_api_key: false
-          },
           tavily: { 
             api_key: '', 
             enabled: false,
@@ -133,7 +124,7 @@ export const SettingsPage: React.FC = () => {
         
         // Update with server data
         for (const provider of searchData.providers) {
-          const providerName = provider.provider_name as 'serpapi' | 'tavily'
+          const providerName = provider.provider_name as 'tavily'
           if (providers[providerName]) {
             providers[providerName].enabled = provider.enabled
             providers[providerName].has_api_key = provider.has_api_key
@@ -366,7 +357,7 @@ export const SettingsPage: React.FC = () => {
       const isMasked = data.api_key.includes('•')
       
       await updateSearchProvider({
-        provider_name: providerName as 'serpapi' | 'tavily',
+        provider_name: providerName as 'tavily',
         // If masked, send empty string to keep existing key
         api_key: isMasked ? '' : data.api_key,
         enabled: data.enabled
@@ -381,7 +372,7 @@ export const SettingsPage: React.FC = () => {
     }
   }
   
-  const handleTestSearchProvider = async (providerName: 'serpapi' | 'tavily') => {
+  const handleTestSearchProvider = async (providerName: 'tavily') => {
     try {
       setLoadingSearchTest(true)
       
@@ -405,7 +396,7 @@ export const SettingsPage: React.FC = () => {
       }
       
       const result = await testSearchProvider({
-        provider_name: providerName as 'serpapi' | 'tavily',
+        provider_name: providerName as 'tavily',
         api_key: data.api_key,
         enabled: data.enabled
       })
@@ -428,7 +419,7 @@ export const SettingsPage: React.FC = () => {
   }
 
   const handleSearchProviderChange = (
-    providerName: 'serpapi' | 'tavily',
+    providerName: 'tavily',
     field: 'api_key' | 'enabled',
     value: string | boolean
   ) => {
@@ -671,90 +662,6 @@ export const SettingsPage: React.FC = () => {
           {/* Search Provider Tab */}
           {activeTab === 'search' && (
             <div className="space-y-6">
-              {/* SerpAPI Configuration */}
-              <div className="border rounded-lg p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-lg font-medium text-gray-900">SerpAPI</h3>
-                  <span className="text-sm text-gray-500">传统搜索API</span>
-                </div>
-                
-                <div className="space-y-3">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      API密钥
-                      {searchProviders.serpapi.has_api_key && (
-                        <span className="ml-2 text-xs text-green-600">✓ 已配置</span>
-                      )}
-                    </label>
-                    <div className="relative">
-                      <input
-                        type={showSearchApiKeys.serpapi ? 'text' : 'password'}
-                        placeholder={!searchProviders.serpapi.has_api_key ? "输入SerpAPI密钥" : ""}
-                        className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        value={searchProviders.serpapi.api_key}
-                        onChange={(e) => handleSearchProviderChange('serpapi', 'api_key', e.target.value)}
-                        autoComplete="new-password"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowSearchApiKeys(prev => ({ ...prev, serpapi: !prev.serpapi }))}
-                        className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
-                        title={showSearchApiKeys.serpapi ? "隐藏密钥" : "显示密钥"}
-                      >
-                        {showSearchApiKeys.serpapi ? (
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
-                          </svg>
-                        ) : (
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                          </svg>
-                        )}
-                      </button>
-                    </div>
-                    {searchProviders.serpapi.has_api_key && searchProviders.serpapi.api_key.includes('•') && (
-                      <p className="text-xs text-gray-500 mt-1">
-                        已保存密钥（已掩码显示）。清除并输入新密钥可更新。
-                      </p>
-                    )}
-                  </div>
-                  
-                  <div className="flex items-center">
-                    <input
-                      type="checkbox"
-                      id="serpapi-enabled"
-                      className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                      checked={searchProviders.serpapi.enabled}
-                      onChange={(e) => handleSearchProviderChange('serpapi', 'enabled', e.target.checked)}
-                    />
-                    <label htmlFor="serpapi-enabled" className="ml-2 block text-sm text-gray-900">
-                      启用SerpAPI
-                    </label>
-                  </div>
-                  
-                  <div className="flex space-x-2">
-                    <Button 
-                      variant="primary" 
-                      onClick={() => handleUpdateSearchProvider('serpapi', {
-                        api_key: searchProviders.serpapi.api_key,
-                        enabled: searchProviders.serpapi.enabled
-                      })}
-                      disabled={updatingSearchProviders}
-                    >
-                      {updatingSearchProviders ? '保存中...' : '保存'}
-                    </Button>
-                    <Button 
-                      variant="secondary" 
-                      onClick={() => handleTestSearchProvider('serpapi')}
-                      disabled={loadingSearchTest || !searchProviders.serpapi.api_key}
-                    >
-                      {loadingSearchTest ? '测试中...' : '测试连接'}
-                    </Button>
-                  </div>
-                </div>
-              </div>
-              
               {/* Tavily Configuration */}
               <div className="border rounded-lg p-4">
                 <div className="flex items-center justify-between mb-3">
@@ -854,7 +761,6 @@ export const SettingsPage: React.FC = () => {
                     <div className="mt-2 text-sm text-blue-700">
                       <p>传统搜索API需要付费订阅。推荐使用免费的MCP搜索工具。</p>
                       <ul className="list-disc list-inside mt-2 space-y-1">
-                        <li>SerpAPI: <a href="https://serpapi.com/" target="_blank" rel="noopener noreferrer" className="underline">获取API密钥</a></li>
                         <li>Tavily: <a href="https://tavily.com/" target="_blank" rel="noopener noreferrer" className="underline">获取API密钥</a></li>
                       </ul>
                     </div>

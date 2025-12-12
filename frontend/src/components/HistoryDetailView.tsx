@@ -216,7 +216,6 @@ const formatProviderName = (provider: string): string => {
     openai: 'OpenAI',
     anthropic: 'Anthropic Claude',
     tavily: 'Tavily 搜索',
-    serpapi: 'SerpAPI 搜索',
     mcp: 'MCP 搜索工具',
     auto: '自动选择',
   }

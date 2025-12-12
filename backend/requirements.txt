@@ -27,7 +27,6 @@ mcp[cli]
 # Search and Web Integration
 python-multipart
 aiofiles
-serpapi
 tavily-python
 duckduckgo-search  # For built-in search
 wikipedia  # For Wikipedia search

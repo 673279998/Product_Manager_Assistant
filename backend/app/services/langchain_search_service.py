@@ -42,16 +42,14 @@ except ImportError:
 class SearchService:
     """Simple search service for compatibility"""
     
-    def __init__(self, serpapi_key=None, tavily_key=None, mcp_client=None):
+    def __init__(self, tavily_key=None, mcp_client=None):
         """
         Initialize search service for compatibility
         
         Args:
-            serpapi_key: SerpAPI key
             tavily_key: Tavily API key  
             mcp_client: MCP client instance
         """
-        self.serpapi_key = serpapi_key
         self.tavily_key = tavily_key
         self.mcp_client = mcp_client
         self.logger = logging.getLogger(__name__)
@@ -62,14 +60,11 @@ class SearchService:
         providers = []
         if self.tavily_key:
             providers.append("tavily")
-        if self.serpapi_key:
-            providers.append("serpapi")
         return providers
 
     def get_provider_status(self):
         """Get provider status for health check"""
         return {
-            "serpapi": bool(self.serpapi_key),
             "tavily": bool(self.tavily_key),
             "mcp": bool(self.mcp_client)
         }
@@ -83,8 +78,6 @@ class SearchService:
             
         if provider == "tavily" and self.tavily_key:
             return await self._search_tavily(query, num_results)
-        elif provider in ["serpapi", "google"] and self.serpapi_key:
-            return await self._search_serpapi(query, num_results)
         else:
              self.logger.warning(f"Search provider '{provider}' requested but not available/configured")
              return []
@@ -92,8 +85,6 @@ class SearchService:
     def _auto_select_provider(self):
         if self.tavily_key:
             return "tavily"
-        if self.serpapi_key:
-            return "serpapi"
         return "none"
 
     async def _search_tavily(self, query: str, num_results: int) -> List['SearchResult']:
@@ -127,39 +118,6 @@ class SearchService:
         except Exception as e:
             self.logger.error(f"Tavily search failed: {e}")
             raise SearchAPIException(f"Tavily search failed: {str(e)}")
-
-    async def _search_serpapi(self, query: str, num_results: int) -> List['SearchResult']:
-        """Search using SerpAPI"""
-        try:
-            loop = asyncio.get_event_loop()
-            
-            def _do_request():
-                params = {
-                    "api_key": self.serpapi_key,
-                    "q": query,
-                    "num": num_results,
-                    "engine": "google"
-                }
-                response = requests.get("https://serpapi.com/search", params=params, timeout=10)
-                response.raise_for_status()
-                return response.json()
-
-            data = await loop.run_in_executor(None, _do_request)
-            
-            results = []
-            organic_results = data.get("organic_results", [])
-            for item in organic_results:
-                results.append(SearchResult(
-                    title=item.get("title", ""),
-                    url=item.get("link", ""),
-                    snippet=item.get("snippet", ""),
-                    source="serpapi"
-                ))
-            return results
-            
-        except Exception as e:
-            self.logger.error(f"SerpAPI search failed: {e}")
-            raise SearchAPIException(f"SerpAPI search failed: {str(e)}")
 
 class SearchResult:
     """Simple search result for compatibility"""
@@ -220,7 +178,6 @@ class LangChainSearchService:
     
     def __init__(
         self,
-        serpapi_key: Optional[str] = None,
         tavily_key: Optional[str] = None,
         mcp_service: Optional[LangChainMCPService] = None,
         enable_langchain_tools: bool = True
@@ -229,19 +186,16 @@ class LangChainSearchService:
         Initialize LangChain search service
         
         Args:
-            serpapi_key: Optional SerpAPI key
             tavily_key: Optional Tavily API key
             mcp_service: Optional LangChain MCP service instance
             enable_langchain_tools: Whether to enable built-in LangChain search tools
         """
-        self.serpapi_key = serpapi_key
         self.tavily_key = tavily_key
         self.mcp_service = mcp_service
         self.enable_langchain_tools = enable_langchain_tools
         
         # Initialize traditional search service for compatibility
         self.traditional_search = SearchService(
-            serpapi_key=serpapi_key,
             tavily_key=tavily_key,
             mcp_client=mcp_service.mcp_client if mcp_service else None
         )
@@ -299,7 +253,7 @@ class LangChainSearchService:
         
         Args:
             query: Search query
-            provider: Provider to use ("auto", "mcp", "serpapi", "tavily", "duckduckgo", "wikipedia", "pubmed", "all")
+            provider: Provider to use ("auto", "mcp", "tavily", "duckduckgo", "wikipedia", "pubmed", "all")
             num_results: Maximum number of results
             **kwargs: Additional provider-specific parameters
             
@@ -607,7 +561,6 @@ class LangChainSearchService:
             "wikipedia": 0.8,
             "pubmed": 0.85,
             "duckduckgo": 0.7,
-            "serpapi": 0.6,
             "tavily": 0.65
         }
         
@@ -717,7 +670,6 @@ class LangChainSearchService:
 _langchain_search_service: Optional[LangChainSearchService] = None
 
 def get_langchain_search_service(
-    serpapi_key: Optional[str] = None,
     tavily_key: Optional[str] = None,
     mcp_service: Optional[LangChainMCPService] = None,
     enable_langchain_tools: bool = True
@@ -726,7 +678,6 @@ def get_langchain_search_service(
     Get or create global LangChain search service instance
     
     Args:
-        serpapi_key: Optional SerpAPI key
         tavily_key: Optional Tavily API key
         mcp_service: Optional LangChain MCP service
         enable_langchain_tools: Whether to enable built-in search tools
@@ -738,7 +689,6 @@ def get_langchain_search_service(
     
     if _langchain_search_service is None:
         _langchain_search_service = LangChainSearchService(
-            serpapi_key=serpapi_key,
             tavily_key=tavily_key,
             mcp_service=mcp_service,
             enable_langchain_tools=enable_langchain_tools

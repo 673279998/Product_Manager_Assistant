@@ -70,10 +70,6 @@ class ConfigService:
             "llm_providers": {},
             "default_provider": "",
             "search_providers": {
-                "serpapi": {
-                    "api_key": "",
-                    "enabled": False
-                },
                 "tavily": {
                     "api_key": "",
                     "enabled": False

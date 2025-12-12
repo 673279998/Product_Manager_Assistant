@@ -106,15 +106,15 @@ class SetDefaultProviderRequest(BaseModel):
 
 class SearchProviderConfig(BaseModel):
     """Schema for search provider configuration"""
-    provider_name: str = Field(..., description="Name of the search provider (serpapi or tavily)")
+    provider_name: str = Field(..., description="Name of the search provider (tavily)")
     api_key: str = Field(..., description="API key for the search provider")
     enabled: bool = Field(default=True, description="Whether the provider is enabled")
     
     @field_validator('provider_name')
     @classmethod
     def validate_provider_name(cls, v):
-        if v not in ['serpapi', 'tavily']:
-            raise ValueError("provider_name must be 'serpapi' or 'tavily'")
+        if v not in ['tavily']:
+            raise ValueError("provider_name must be 'tavily'")
         return v
 
 

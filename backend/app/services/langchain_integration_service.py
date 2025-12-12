@@ -314,7 +314,6 @@ class LangChainIntegrationService:
             search_config = self.config_service.get_provider_config_for_langchain("search")
             
             self.search_service = get_langchain_search_service(
-                serpapi_key=search_config.get("serpapi_key"),
                 tavily_key=search_config.get("tavily_key"),
                 mcp_service=self.mcp_service,
                 enable_langchain_tools=search_config.get("enable_langchain_tools", True)

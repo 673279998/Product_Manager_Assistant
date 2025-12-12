@@ -119,7 +119,6 @@ export const IngredientForm: React.FC<IngredientFormProps> = ({
           <option value="auto">自动选择</option>
           <option value="mcp">MCP 搜索工具</option>
           <option value="tavily">Tavily API</option>
-          <option value="serpapi">SerpAPI</option>
         </select>
         <p className="mt-1 text-sm text-gray-500">
           选择用于搜索的工具。自动选择会优先使用MCP工具

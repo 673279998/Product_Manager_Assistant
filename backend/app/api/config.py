@@ -419,7 +419,7 @@ async def get_search_providers():
             providers = config_service.get_search_providers()
             return SearchProvidersListResponse(
                 providers=providers,
-                default_search_provider="serpapi" if providers else "auto"
+                default_search_provider="tavily" if providers else "auto"
             )
         
         providers_data = integration_service.search_service.get_available_providers()
@@ -435,7 +435,7 @@ async def get_search_providers():
             ))
         
         # Determine default provider
-        default_provider = "serpapi" if provider_list else "auto"
+        default_provider = "tavily" if provider_list else "auto"
         
         return SearchProvidersListResponse(
             providers=provider_list,
@@ -517,12 +517,10 @@ async def test_search_provider(
              except Exception as e:
                  logger.warning(f"Failed to retrieve saved key for testing: {e}")
 
-        serpapi_key = api_key if provider_config.provider_name == "serpapi" else None
         tavily_key = api_key if provider_config.provider_name == "tavily" else None
         
         # We don't need MCP for this test
         temp_service = LangChainSearchService(
-            serpapi_key=serpapi_key,
             tavily_key=tavily_key,
             enable_langchain_tools=False
         )

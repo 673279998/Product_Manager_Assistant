@@ -159,9 +159,21 @@ npm run dev
 
 1. 进入**设置页面** → **MCP服务器**标签页
 2. 添加MCP服务器配置
-3. 支持的MCP工具：
-   - **搜索工具**: SearXNG、Brave Search、Exa等
-   - **数据工具**: 数据库查询、API集成等
+3. 推荐使用 `trends-hub` MCP，配置如下：
+
+```json
+{
+  "mcpServers": {
+    "trends-hub": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-trends-hub@1.6.2"
+      ]
+    }
+  }
+}
+```
 
 ## 📱 功能模块
 

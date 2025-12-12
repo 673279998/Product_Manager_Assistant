@@ -195,7 +195,6 @@ class LangChainConfigService:
         return {
             "llm_providers": {},
             "search_providers": {
-                "serpapi": {"enabled": False, "api_key": ""},
                 "tavily": {"enabled": False, "api_key": ""},
                 "duckduckgo": {"enabled": True},
                 "wikipedia": {"enabled": True},
@@ -327,7 +326,7 @@ class LangChainConfigService:
         api_key: str = ""
     ):
         """Update LangChain search provider configuration"""
-        if provider_name in ["serpapi", "tavily"]:
+        if provider_name in ["tavily"]:
             self.config["search_providers"][provider_name] = {
                 "enabled": enabled,
                 "api_key": api_key
@@ -446,9 +445,6 @@ class LangChainConfigService:
             search_config = {}
             
             # Traditional search providers
-            if self.config["search_providers"].get("serpapi", {}).get("enabled"):
-                search_config["serpapi_key"] = self.config["search_providers"]["serpapi"]["api_key"]
-            
             if self.config["search_providers"].get("tavily", {}).get("enabled"):
                 search_config["tavily_key"] = self.config["search_providers"]["tavily"]["api_key"]
             

@@ -53,7 +53,7 @@ export interface SearchProvidersListResponse {
 }
 
 export interface SearchProviderConfig {
-  provider_name: 'serpapi' | 'tavily'
+  provider_name: 'tavily'
   api_key: string
   enabled: boolean
 }
