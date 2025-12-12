@@ -26,8 +26,8 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/analysis", tags=["analysis"])
 
-# Timeout for analysis operations (90 seconds as per requirements)
-ANALYSIS_TIMEOUT = 90
+# Timeout for analysis operations (300 seconds for long-running AI tasks)
+ANALYSIS_TIMEOUT = 300
 
 
 def _get_langchain_analysis_service() -> LangChainAnalysisService:

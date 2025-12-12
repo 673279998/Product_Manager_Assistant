@@ -25,8 +25,8 @@ from ..schemas.history import HistoryCreate
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
-# Timeout for document operations (60 seconds)
-DOCUMENT_TIMEOUT = 60
+# Timeout for document operations (300 seconds for complex generation)
+DOCUMENT_TIMEOUT = 300
 
 
 def _get_document_service(

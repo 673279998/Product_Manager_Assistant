@@ -221,6 +221,10 @@ class LangChainMCPService:
                         kwargs["text"] = query
                     elif "topic" in props:
                         kwargs["topic"] = query
+                    elif "category" in props:
+                        kwargs["category"] = query
+                    elif "search_query" in props:
+                        kwargs["search_query"] = query
                     else:
                          # Fallback to first string arg
                          for prop_name, prop_def in props.items():
@@ -228,6 +232,11 @@ class LangChainMCPService:
                                  if prop_name not in kwargs:
                                      kwargs[prop_name] = query
                                  break
+                
+                # Special handling for known tools with required params
+                if tool_info.name == "get-bbc-news" and "edition" not in kwargs:
+                    kwargs["edition"] = "int"  # Default to International
+
                 
                 try:
                     result = await self.call_tool(tool_info.server_name, tool_info.name, **kwargs)

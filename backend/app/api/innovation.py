@@ -30,8 +30,8 @@ router = APIRouter(
     tags=["innovation"]
 )
 
-# Timeout for innovation operations (90 seconds)
-INNOVATION_TIMEOUT = 90
+# Timeout for innovation operations (300 seconds for complex generation)
+INNOVATION_TIMEOUT = 300
 
 
 def _get_innovation_service(db: Session = Depends(get_db)) -> LangChainAnalysisService:
