@@ -23,6 +23,8 @@ from ..services.langchain_analysis_service import LangChainAnalysisService
 from ..services.history_service import HistoryService
 from ..schemas.history import HistoryCreate
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
 # Timeout for document operations (300 seconds for complex generation)
