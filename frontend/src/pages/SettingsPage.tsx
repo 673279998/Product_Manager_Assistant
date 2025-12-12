@@ -756,10 +756,10 @@ export const SettingsPage: React.FC = () => {
                   </div>
                   <div className="ml-3">
                     <h3 className="text-sm font-medium text-blue-800">
-                      关于传统搜索API
+                      关于搜索API
                     </h3>
                     <div className="mt-2 text-sm text-blue-700">
-                      <p>传统搜索API需要付费订阅。推荐使用免费的MCP搜索工具。</p>
+                      <p>Tavily API每月1000次免费额度。</p>
                       <ul className="list-disc list-inside mt-2 space-y-1">
                         <li>Tavily: <a href="https://tavily.com/" target="_blank" rel="noopener noreferrer" className="underline">获取API密钥</a></li>
                       </ul>
