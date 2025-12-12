@@ -22,6 +22,7 @@ wheels/
 .installed.cfg
 *.egg
 .iflow/
+.pytest_cache/
 # Node
 node_modules/
 npm-debug.log*
@@ -35,7 +36,6 @@ dist-ssr/
 # IDEs
 .vscode/
 .idea/
-.kiro/
 .kiro/
 *.swp
 *.swo
