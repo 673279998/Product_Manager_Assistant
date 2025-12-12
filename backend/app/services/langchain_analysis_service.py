@@ -44,21 +44,57 @@ class LangChainAnalysisException(Exception):
 
 logger = logging.getLogger(__name__)
 
+# Nested models for Market Trends Analysis
+class MarketTrendItem(BaseModel):
+    name: str = Field(description="趋势名称 (Trend name)")
+    description: str = Field(description="趋势描述 (Trend description)")
+    impact: str = Field(description="趋势影响 (Trend impact)")
+
+class OpportunityItem(BaseModel):
+    description: str = Field(description="机会描述 (Opportunity description)")
+    target_audience: str = Field(description="目标受众 (Target audience)")
+    recommendation: str = Field(description="行动建议 (Action recommendation)")
+
+class RiskItem(BaseModel):
+    description: str = Field(description="风险描述 (Risk description)")
+    severity: str = Field(description="严重程度 (Severity: High/Medium/Low)")
+    mitigation: str = Field(description="缓解措施 (Mitigation strategy)")
+
 # Pydantic models for structured outputs
 class MarketTrendsAnalysis(BaseModel):
     """Structured market trends analysis"""
     summary: str = Field(description="市场概况总结 (Market overview summary)")
-    key_trends: List[Dict[str, str]] = Field(description="关键趋势列表，包含名称、描述和影响 (List of key trends with name, description, and impact)")
-    opportunities: List[Dict[str, str]] = Field(description="市场机会列表，包含详细信息 (List of market opportunities with details)")
-    risks: List[Dict[str, str]] = Field(description="潜在风险列表，包含详细信息 (List of potential risks with details)")
+    key_trends: List[MarketTrendItem] = Field(description="关键趋势列表 (List of key trends)")
+    opportunities: List[OpportunityItem] = Field(description="市场机会列表 (List of market opportunities)")
+    risks: List[RiskItem] = Field(description="潜在风险列表 (List of potential risks)")
+
+# Nested models for Competitor Analysis
+class CompetitorOverview(BaseModel):
+    brand_intro: str = Field(description="品牌介绍 (Brand introduction)")
+    product_lines: List[str] = Field(description="主要产品线 (Key product lines)")
+    positioning: str = Field(description="市场定位 (Market positioning)")
+
+class StrengthWeaknessItem(BaseModel):
+    name: str = Field(description="优势/劣势名称 (Name)")
+    description: str = Field(description="详细描述 (Detailed description)")
+
+class CompetitorComparison(BaseModel):
+    product_features: str = Field(description="产品特性比较 (Product features comparison)")
+    pricing: str = Field(description="定价策略比较 (Pricing strategy comparison)")
+    target_audience: str = Field(description="目标受众比较 (Target audience comparison)")
+    marketing: str = Field(description="营销策略比较 (Marketing strategy comparison)")
+
+class StrategyRecommendation(BaseModel):
+    strategy: str = Field(description="战略建议 (Strategic recommendation)")
+    expected_impact: str = Field(description="预期影响 (Expected impact)")
 
 class CompetitorAnalysis(BaseModel):
     """Structured competitor analysis"""
-    overview: Dict[str, Any] = Field(description="竞争对手概况，包含品牌信息和市场定位 (Competitor overview with brand info and positioning)")
-    strengths: List[Dict[str, str]] = Field(description="竞争优势列表 (List of competitive strengths)")
-    weaknesses: List[Dict[str, str]] = Field(description="竞争劣势列表 (List of competitive weaknesses)")
-    comparison: Dict[str, str] = Field(description="产品特性、定价等方面的比较 (Comparison across product features, pricing, etc.)")
-    strategy_recommendations: List[Dict[str, str]] = Field(description="战略建议 (Strategic recommendations)")
+    overview: CompetitorOverview = Field(description="竞争对手概况 (Competitor overview)")
+    strengths: List[StrengthWeaknessItem] = Field(description="竞争优势列表 (List of competitive strengths)")
+    weaknesses: List[StrengthWeaknessItem] = Field(description="竞争劣势列表 (List of competitive weaknesses)")
+    comparison: CompetitorComparison = Field(description="多维度比较 (Multi-dimensional comparison)")
+    strategy_recommendations: List[StrategyRecommendation] = Field(description="战略建议 (Strategic recommendations)")
 
 class Demographics(BaseModel):
     """Demographics information"""
@@ -734,16 +770,37 @@ class LangChainAnalysisService:
         logger.info(f"Agent analysis completed for {competitor_name}")
         logger.debug(f"Agent Result: {json.dumps(agent_result, ensure_ascii=False, default=str)}")
         
+        # Extract output
+        output_text = agent_result.get("output", "")
+        
+        # Create fallback structured output to prevent frontend crash
+        # In a real implementation, we would try to parse this or use a structured output agent
+        analysis_dict = {
+            "overview": {
+                "brand_intro": output_text[:200] + "..." if output_text else "Agent analysis completed",
+                "product_lines": [],
+                "positioning": "See detailed analysis in agent output"
+            },
+            "strengths": [{"name": "Analysis Result", "description": "See agent output for details"}],
+            "weaknesses": [],
+            "comparison": {
+                "product_features": "See agent output",
+                "pricing": "See agent output",
+                "target_audience": "See agent output",
+                "marketing": "See agent output"
+            },
+            "strategy_recommendations": [],
+            "agent_output": output_text,
+            "intermediate_steps": agent_result.get("intermediate_steps", [])
+        }
+        
         # Prepare enhanced result
         enhanced_result = {
             "id": None,
             "type": "competitor_analysis_agent",
             "query": competitor_name,
             "search_results": [],  # Agent handles its own search
-            "analysis": {
-                "agent_output": agent_result.get("output", ""),
-                "intermediate_steps": agent_result.get("intermediate_steps", [])
-            },
+            "analysis": analysis_dict,
             "chain_used": "autonomous_agent",
             "provider": llm_provider,
             "created_at": datetime.utcnow().isoformat()
@@ -1203,16 +1260,44 @@ class LangChainAnalysisService:
         logger.info(f"Agent consumer insights analysis completed for {target_audience}")
         logger.debug(f"Agent Result: {json.dumps(agent_result, ensure_ascii=False, default=str)}")
         
+        # Extract output
+        output_text = agent_result.get("output", "")
+        
+        # Create fallback structured output to prevent frontend crash
+        analysis_dict = {
+            "demographics": {
+                "age_range": "See agent output",
+                "gender": "See agent output",
+                "income_level": "See agent output",
+                "location": "See agent output",
+                "education": "See agent output"
+            },
+            "psychographics": {
+                "values": "See agent output",
+                "lifestyle": "See agent output",
+                "interests": [],
+                "consumption_attitude": "See agent output"
+            },
+            "pain_points": [{"description": "See agent output", "importance": "High"}],
+            "preferences": {
+                "product_features": "See agent output",
+                "flavors": "See agent output",
+                "packaging": "See agent output",
+                "price_sensitivity": "See agent output",
+                "purchase_channels": "See agent output"
+            },
+            "product_recommendations": [],
+            "agent_output": output_text,
+            "intermediate_steps": agent_result.get("intermediate_steps", [])
+        }
+        
         # Prepare enhanced result
         enhanced_result = {
             "id": None,
             "type": "consumer_insights_agent",
             "query": target_audience,
             "search_results": [],  # Agent handles its own search
-            "analysis": {
-                "agent_output": agent_result.get("output", ""),
-                "intermediate_steps": agent_result.get("intermediate_steps", [])
-            },
+            "analysis": analysis_dict,
             "chain_used": "autonomous_agent",
             "provider": llm_provider,
             "created_at": datetime.utcnow().isoformat()
@@ -1411,16 +1496,53 @@ class LangChainAnalysisService:
         logger.info(f"Agent ingredient analysis completed for {ingredient_name}")
         logger.debug(f"Agent Result: {json.dumps(agent_result, ensure_ascii=False, default=str)}")
         
+        # Extract output
+        output_text = agent_result.get("output", "")
+        
+        # Create fallback structured output to prevent frontend crash
+        analysis_dict = {
+            "basic_info": {
+                "name_cn": ingredient_name,
+                "name_en": "See agent output",
+                "category": "See agent output",
+                "source": "See agent output",
+                "description": output_text[:200] + "..." if output_text else "Agent analysis completed"
+            },
+            "properties": {
+                "nutritional_value": "See agent output",
+                "functional_properties": [],
+                "sensory_properties": "See agent output",
+                "stability": "See agent output"
+            },
+            "applications": [], 
+            "formulation_recommendations": {
+                "dosage_range": "See agent output",
+                "compatibility": "See agent output",
+                "precautions": "See agent output",
+                "processing": "See agent output"
+            },
+            "allergen_info": {
+                 "is_allergen": False,
+                 "allergen_type": "See agent output",
+                 "labeling_requirements": "See agent output"
+            },
+            "regulatory_info": {
+                "usage_restrictions": "See agent output",
+                "labeling_requirements": "See agent output",
+                "standards": "See agent output",
+                "certifications": "See agent output"
+            },
+            "agent_output": output_text,
+            "intermediate_steps": agent_result.get("intermediate_steps", [])
+        }
+        
         # Prepare enhanced result
         enhanced_result = {
             "id": None,
             "type": "ingredient_agent",
             "query": ingredient_name,
             "search_results": [],  # Agent handles its own search
-            "analysis": {
-                "agent_output": agent_result.get("output", ""),
-                "intermediate_steps": agent_result.get("intermediate_steps", [])
-            },
+            "analysis": analysis_dict,
             "chain_used": "autonomous_agent",
             "provider": llm_provider,
             "created_at": datetime.utcnow().isoformat()
